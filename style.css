@@ -495,3 +495,8 @@ input:checked + .slider:before {
 /* removed library list and food results - moved to styles-modals.css */
 /* removed activity wizard lists and options - moved to styles-modals.css */
 /* removed mobile media queries - moved to styles-responsive.css */
+/* Series sin entreno iniciado: se ven atenuadas y no se pueden marcar */
+.series-dot.locked {
+    opacity: 0.45;
+    cursor: not-allowed;
+}

@@ -180,6 +180,11 @@ function setupGlobalUI() {
 // Initial Run
 AuthLogic.initAuth(refreshUI);
 initBackButton();
+
+// Service worker: carga siempre la última versión de la app (ver sw.js)
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker no registrado:', err));
+}
 SettingsLogic.initSettingsUI(refreshUI);
 MealsLogic.initMealsUI(refreshUI);
 RecipesLogic.initRecipesUI(refreshUI);

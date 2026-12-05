@@ -5,6 +5,7 @@ import Sortable from 'sortablejs';
 import { updatePlanSelector, updateRoutineSelector } from './exercise-ui-utils.js';
 import { getExerciseItemHTML } from './exercise-ui-components.js';
 import { escapeHtml } from './utils.js';
+import * as Utils from './utils.js';
 
 export function renderRoutines() {
     const list = document.getElementById('routines-list');
@@ -171,7 +172,10 @@ function attachExerciseEvents(card, routine) {
         const exId = item.dataset.id;
         const ex = routine.exercises.find(e => e.id === exId);
 
+        const workoutActiveHere = !!(state.activeWorkout && state.activeWorkout.routineId === routine.id);
         item.querySelectorAll('.series-dot').forEach(dot => {
+            dot.classList.toggle('locked', !workoutActiveHere);
+            dot.title = workoutActiveHere ? '' : 'Inicia el entreno para marcar las series';
             dot.onclick = () => {
                 const idx = parseInt(dot.dataset.index);
                 const isTime = ex.trackingMode === 'time';
@@ -187,19 +191,13 @@ function attachExerciseEvents(card, routine) {
                         import('./workout-logic.js').then(m => m.openSetEditor(routine.id, exId, idx));
                     }
                 } else {
-                    if (isTime) {
-                        import('./exercise-timer.js').then(m => {
-                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single' }, 'exercise', () => {
-                                let done = [...(ex.doneSeries || [])];
-                                if (!done.includes(idx)) done.push(idx);
-                                Logic.updateExercise(routine.id, exId, { doneSeries: done });
-                            });
-                        });
-                    } else {
-                        let done = [...(ex.doneSeries || [])];
-                        if (!done.includes(idx)) done.push(idx); else done = done.filter(i => i !== idx);
-                        Logic.updateExercise(routine.id, exId, { doneSeries: done });
-                    }
+                    // Sin entreno iniciado en esta rutina no se pueden marcar series
+                    const otherRoutine = state.activeWorkout
+                        ? state.routines.find(r => r.id === state.activeWorkout.routineId)
+                        : null;
+                    Utils.showToast(otherRoutine
+                        ? `Tienes un entreno en curso en "${otherRoutine.name || 'otra rutina'}"`
+                        : 'Pulsa "Iniciar Entreno" para marcar las series');
                 }
             };
         });
