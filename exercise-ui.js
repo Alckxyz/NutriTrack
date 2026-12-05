@@ -47,6 +47,7 @@ export function renderRoutines() {
             </div>
             <div class="meal-header-actions">
                 <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:black; border:none; padding:4px 10px;">${t('start_workout')}</button>
+                <button class="edit-btn-mini review-workout-trigger hidden" title="Revisar o descartar la sesión">📋</button>
                 <button class="edit-btn-mini edit-routine-trigger" title="${t('edit_btn')}">✏️</button>
                 <button class="edit-btn-mini reset-routine-series" title="${t('reset_series')}">🔄</button>
 
@@ -123,6 +124,7 @@ function attachRoutineEvents(card, routine) {
             workoutBtn.disabled = false;
         }
         workoutBtn.style.background = 'var(--secondary)';
+        card.querySelector('.review-workout-trigger').classList.remove('hidden');
         highlightActiveSet(card);
     } else {
         workoutBtn.textContent = t('start_workout');
@@ -131,9 +133,15 @@ function attachRoutineEvents(card, routine) {
 
     workoutBtn.onclick = () => {
         import('./workout-logic.js').then(m => {
-            if (state.activeWorkout && state.activeWorkout.routineId === routine.id) m.openFinishWorkoutModal();
+            // "Terminar Entreno" guarda directamente, sin ventana de confirmación
+            if (state.activeWorkout && state.activeWorkout.routineId === routine.id) m.finishWorkout(() => renderRoutines());
             else m.startWorkout(routine.id, () => renderRoutines());
         });
+    };
+
+    card.querySelector('.review-workout-trigger').onclick = (e) => {
+        e.stopPropagation();
+        import('./workout-logic.js').then(m => m.openFinishWorkoutModal());
     };
 
     card.querySelector('.reset-routine-series').onclick = (e) => {

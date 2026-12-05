@@ -29,8 +29,14 @@ export function hideSecurityScreen() {
     if (overlay) overlay.remove();
 }
 
+function showLoading(text) {
+    const overlay = getOverlay();
+    overlay.classList.remove('security-dim');
+    overlay.innerHTML = `<div class="security-loading"><div class="security-spinner"></div><p>${text}</p></div>`;
+}
+
 export function showCheckingScreen() {
-    getOverlay().innerHTML = card(`${icon('🔒')}<p class="security-text">Comprobando este dispositivo…</p>`);
+    showLoading('Abriendo NutriTrack…');
 }
 
 export function showErrorScreen({ onRetry, onLogout }) {

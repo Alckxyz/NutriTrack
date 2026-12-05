@@ -28,26 +28,7 @@ export function initWorkoutLogic(refreshUI) {
     }
 
     if (finishBtn) {
-        finishBtn.onclick = async () => {
-            if (!state.user || !state.user.uid) {
-                alert("Espera a que cargue la sesión o inicia sesión para guardar.");
-                return;
-            }
-
-            if (await Utils.confirmAction(
-                t('save_workout_confirm'), 
-                t('confirm'),
-                { okText: t('save_workout_confirm_btn'), isDanger: false }
-            )) {
-                const success = await saveWorkout();
-                if (success !== false) {
-                    state.activeWorkout = null;
-                    persistActiveWorkout();
-                    document.getElementById('workout-session-modal').style.display = 'none';
-                    if (refreshUI) refreshUI();
-                }
-            }
-        };
+        finishBtn.onclick = () => finishWorkout(refreshUI);
     }
 
     // Set Editor Popup logic
@@ -67,6 +48,30 @@ export function initWorkoutLogic(refreshUI) {
             }
         };
     });
+}
+
+let isFinishing = false;
+
+/** Guarda el entrenamiento en el historial y lo cierra, sin pedir confirmación. */
+export async function finishWorkout(refreshUI) {
+    if (!state.activeWorkout || isFinishing) return;
+    if (!state.user || !state.user.uid) {
+        alert("Espera a que cargue la sesión o inicia sesión para guardar.");
+        return;
+    }
+    isFinishing = true;
+    try {
+        const success = await saveWorkout(); // muestra "Entrenamiento guardado" o el error
+        if (success) {
+            state.activeWorkout = null;
+            persistActiveWorkout();
+            const sessionModal = document.getElementById('workout-session-modal');
+            if (sessionModal) sessionModal.style.display = 'none';
+        }
+    } finally {
+        isFinishing = false;
+        if (refreshUI) refreshUI();
+    }
 }
 
 export function startWorkout(routineId, refreshUI) {
@@ -232,28 +237,25 @@ async function saveCurrentSet(refreshUI) {
     }
 
     // 5. Avanzar
-    if (isLastEx && isLastSetOfEx) {
-        // ¡Entrenamiento terminado!
-        if (await Utils.confirmAction(
-            t('save_workout_confirm'),
-            t('confirm'),
-            { okText: t('save_workout_confirm_btn'), isDanger: false }
-        )) {
-            // Solo se descarta la sesión si se guardó bien (antes se perdía si fallaba)
-            const success = await saveWorkout();
-            if (success) state.activeWorkout = null;
-        }
-        persistActiveWorkout();
-    } else {
-        // Advance state
-        if (!isLastSetOfEx) {
-            state.activeWorkout.currentSetIndex++;
-        } else {
-            state.activeWorkout.currentExerciseIndex++;
-            state.activeWorkout.currentSetIndex = 0;
-        }
-        persistActiveWorkout();
+    // Solo se termina solo si TODAS las series de TODOS los ejercicios están hechas
+    const allSetsDone = state.activeWorkout.exercises.every(ex =>
+        ex.sets.length >= (parseInt(ex.targetSets) || 0)
+    );
+    if (isLastEx && isLastSetOfEx && allSetsDone) {
+        // ¡Última serie! Se guarda directamente en el historial
+        _pendingSetInfo = null;
+        await finishWorkout(refreshUI);
+        return;
     }
+    if (isLastEx && isLastSetOfEx) {
+        // Quedan series sin hacer: se queda en esta posición; "Terminar Entreno" guarda igual
+    } else if (!isLastSetOfEx) {
+        state.activeWorkout.currentSetIndex++;
+    } else {
+        state.activeWorkout.currentExerciseIndex++;
+        state.activeWorkout.currentSetIndex = 0;
+    }
+    persistActiveWorkout();
 
     _pendingSetInfo = null;
     if (refreshUI) refreshUI();

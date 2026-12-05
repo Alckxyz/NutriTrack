@@ -1,6 +1,7 @@
 import { modalsHtml } from './modals-html.js';
 import { state, initSharedFoodSync } from './state.js';
 import * as UI from './ui.js';
+import { initBackButton } from './back-button.js';
 import { dom } from './dom-elements.js';
 import * as MealsLogic from './meals-logic.js';
 import * as RecipesLogic from './recipes-logic.js';
@@ -178,6 +179,7 @@ function setupGlobalUI() {
 
 // Initial Run
 AuthLogic.initAuth(refreshUI);
+initBackButton();
 SettingsLogic.initSettingsUI(refreshUI);
 MealsLogic.initMealsUI(refreshUI);
 RecipesLogic.initRecipesUI(refreshUI);
