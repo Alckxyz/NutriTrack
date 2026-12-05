@@ -1,12 +1,101 @@
 import * as FB from './firebase-config.js';
 import { state, loadUserData } from './state.js';
+import * as Device from './device-security.js';
+import * as SecurityUI from './security-ui.js';
+
+let stopDeviceWatch = null;
+let authRun = 0; // evita que una comprobación vieja actúe tras cambiar de usuario
+
+function stopWatching() {
+    if (stopDeviceWatch) { stopDeviceWatch(); stopDeviceWatch = null; }
+}
 
 export function initAuth(refreshUI) {
-    // Tanto al iniciar como al cerrar sesión: loadUserData(null) detiene
-    // los listeners y borra de memoria los datos del usuario anterior.
     FB.onAuthStateChanged(FB.auth, (user) => {
-        loadUserData(user || null, refreshUI);
+        const run = ++authRun;
+        stopWatching();
+        // Mientras no se compruebe el dispositivo no se cargan datos del usuario
+        loadUserData(null, refreshUI);
+
+        if (!user) {
+            SecurityUI.hideSecurityScreen();
+            return;
+        }
+        checkDevice(user, refreshUI, run);
     });
+}
+
+/** ¿Este navegador puede abrir la app directamente o hay que pedir la contraseña? */
+async function checkDevice(user, refreshUI, run) {
+    const stillCurrent = () => run === authRun;
+    SecurityUI.showCheckingScreen();
+
+    try {
+        const record = await Device.getPasswordRecord(user.uid);
+        if (!stillCurrent()) return;
+
+        if (!record) {
+            SecurityUI.showSetupScreen({
+                onConfirm: async (password) => {
+                    // Por si la contraseña se creó mientras tanto desde otro dispositivo
+                    if (await Device.getPasswordRecord(user.uid)) return checkDevice(user, refreshUI, run);
+                    await Device.savePassword(user.uid, password);
+                    await openApp(user, refreshUI, run);
+                },
+                onLogout: logout
+            });
+            return;
+        }
+
+        if (await Device.isThisDeviceTrusted(user.uid)) {
+            if (stillCurrent()) await openApp(user, refreshUI, run);
+            return;
+        }
+        if (!stillCurrent()) return;
+
+        Device.forgetThisDevice(user.uid); // lo cerraron desde otro dispositivo
+        SecurityUI.showUnlockScreen({
+            onUnlock: async (password) => {
+                // Se lee de nuevo por si la contraseña se cambió mientras esta pantalla estaba abierta
+                const current = await Device.getPasswordRecord(user.uid);
+                if (!current) return checkDevice(user, refreshUI, run);
+                await Device.verifyPassword(current, password); // lanza error si no coincide
+                await openApp(user, refreshUI, run);
+            },
+            onForgot: async () => {
+                await Device.wipePersonalData(user.uid);
+                checkDevice(user, refreshUI, run); // vuelve a pedir crear contraseña
+            },
+            onLogout: logout
+        });
+    } catch (error) {
+        console.error("Error comprobando el dispositivo:", error);
+        if (!stillCurrent()) return;
+        SecurityUI.showErrorScreen({
+            onRetry: () => checkDevice(user, refreshUI, run),
+            onLogout: logout
+        });
+    }
+}
+
+/** Marca este navegador como de confianza y carga los datos. */
+async function openApp(user, refreshUI, run) {
+    try {
+        await Device.registerThisDevice(user.uid);
+        if (run !== authRun) return;
+        stopWatching();
+        stopDeviceWatch = Device.watchThisDevice(user.uid, async () => {
+            stopWatching();
+            Device.forgetThisDevice(user.uid);
+            await FB.signOut(FB.auth);
+            alert("Se cerró la sesión en este dispositivo desde otro dispositivo.");
+        });
+    } catch (e) {
+        console.error("No se pudo registrar el dispositivo:", e);
+    }
+    if (run !== authRun) return;
+    SecurityUI.hideSecurityScreen();
+    loadUserData(user, refreshUI);
 }
 
 export async function login() {
@@ -17,9 +106,25 @@ export async function login() {
     }
 }
 
+/** Cerrar sesión aquí: quita este navegador de "Mis dispositivos". */
 export async function logout() {
+    const user = FB.auth.currentUser;
+    stopWatching(); // si no, borrar el propio dispositivo dispararía el aviso de "cerrada desde otro"
+    if (user) await Device.removeThisDevice(user.uid);
     // onAuthStateChanged se encarga de limpiar el estado y refrescar la UI
     await FB.signOut(FB.auth);
+}
+
+export function openDevices() {
+    if (state.user) SecurityUI.openDevicesModal(state.user.uid);
+}
+
+export function openChangePassword() {
+    if (!state.user) return;
+    const uid = state.user.uid;
+    SecurityUI.openChangePasswordDialog({
+        onConfirm: (password) => Device.savePassword(uid, password)
+    });
 }
 
 function initialAvatar(name) {

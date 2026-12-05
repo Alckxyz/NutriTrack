@@ -95,6 +95,19 @@ function setupGlobalUI() {
         };
     }
 
+    const devicesBtn = document.getElementById('devices-btn');
+    const changePasswordBtn = document.getElementById('change-password-btn');
+    if (devicesBtn) devicesBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (logoutDropdown) logoutDropdown.classList.add('hidden');
+        AuthLogic.openDevices();
+    };
+    if (changePasswordBtn) changePasswordBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (logoutDropdown) logoutDropdown.classList.add('hidden');
+        AuthLogic.openChangePassword();
+    };
+
     dom.logoutBtn.onclick = (e) => {
         e.stopPropagation();
         if (logoutDropdown) logoutDropdown.classList.add('hidden');

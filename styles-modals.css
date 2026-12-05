@@ -195,3 +195,170 @@
     color: white;
     border-color: var(--secondary);
 }
+/* ---------- Seguridad: contraseña de primer acceso y Mis dispositivos ---------- */
+
+.security-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20000;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.security-overlay.security-dim {
+    background: rgba(0, 0, 0, 0.9);
+}
+
+.security-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+}
+
+.security-card h2 {
+    margin: 0 0 8px;
+    font-size: 1.25rem;
+}
+
+.security-icon {
+    font-size: 2rem;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    margin: 0 auto 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(129, 199, 132, 0.12);
+}
+
+.security-text {
+    color: var(--text-light);
+    font-size: 0.85rem;
+    line-height: 1.5;
+    margin: 0 0 14px;
+    text-align: center;
+}
+
+.security-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.security-form input,
+.security-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    font-size: 1.05rem;
+    text-align: center;
+    border-radius: 10px;
+    margin-bottom: 10px;
+}
+
+.security-form input {
+    margin-bottom: 0;
+}
+
+.security-row {
+    display: flex;
+    gap: 10px;
+}
+
+.security-row button {
+    flex: 1;
+    padding: 12px;
+}
+
+.security-full {
+    width: 100%;
+    padding: 12px;
+}
+
+.security-link {
+    display: block;
+    margin: 14px auto 0;
+    background: none;
+    border: none;
+    color: var(--text-light);
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+
+.security-error {
+    color: #ff8a80;
+    font-size: 0.85rem;
+    margin: 0;
+}
+
+.security-danger {
+    color: #ff8a80;
+}
+
+.danger-btn {
+    background: #ff5252;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 10px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.danger-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.devices-list {
+    display: grid;
+    gap: 8px;
+}
+
+.device-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #252525;
+    padding: 10px 12px;
+    border-radius: 10px;
+}
+
+.device-emoji {
+    font-size: 1.4rem;
+}
+
+.device-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+}
+
+.device-info small {
+    color: var(--text-light);
+}
+
+.device-info small.device-current {
+    color: var(--primary);
+}
+
+.device-revoke {
+    background: none;
+    color: #ff8a80;
+    border: 1px solid #ff8a80;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    flex-shrink: 0;
+}

@@ -80,6 +80,16 @@ service cloud.firestore {
       match /workoutLogs/{logId} {
         allow read, write: if isOwner(userId);
       }
+
+      // "Mis dispositivos": navegadores de confianza
+      match /devices/{deviceId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Huella de la contraseña de primer acceso
+      match /security/{docId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
     // =========================
