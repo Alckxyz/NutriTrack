@@ -10,6 +10,23 @@ let routinesListener = null;
 let workoutLogsListener = null;
 let exerciseListeners = {};
 
+/**
+ * Las series marcadas solo tienen sentido durante un entreno. Al cargar la app,
+ * si una rutina tiene series marcadas pero no hay entreno en curso en ella
+ * (p. ej. se marcaron antes de esta versión), se desmarcan.
+ * Solo se hace una vez por rutina al abrir, para no tocar un entreno que se
+ * empiece en otro dispositivo mientras esta app está abierta.
+ */
+function clearStaleSeries(uid, routineId, exercises) {
+    if (state.activeWorkout && state.activeWorkout.routineId === routineId) return;
+    exercises
+        .filter(ex => Array.isArray(ex.doneSeries) && ex.doneSeries.length > 0)
+        .forEach(ex => {
+            const ref = FB.doc(FB.db, 'users', uid, 'routines', routineId, 'exercises', ex.id);
+            FB.updateDoc(ref, { doneSeries: [] }).catch(err => console.warn("No se pudieron desmarcar series:", err));
+        });
+}
+
 function stopUserListeners() {
     [userDataListener, userFoodsListener, weightEntriesListener, routinesListener, workoutLogsListener]
         .forEach(unsub => { if (unsub) unsub(); });
@@ -126,6 +143,9 @@ export async function loadUserData(user, refreshUI) {
 
     const userDocRef = FB.doc(FB.db, 'users', user.uid);
     let isFirstUserSnapshot = true;
+    // Se resuelve cuando ya se sabe si hay un entreno en curso
+    let markUserDocReady;
+    const userDocReady = new Promise(resolve => { markUserDocReady = resolve; });
     userDataListener = FB.onSnapshot(userDocRef, (snapshot) => {
         const data = snapshot.data();
         // El entrenamiento en curso se recupera solo al cargar la página;
@@ -137,6 +157,7 @@ export async function loadUserData(user, refreshUI) {
                 state.expandedRoutines.add(data.activeWorkout.routineId); // mostrar sus series
                 showToast("🏋️ Se recuperó tu entrenamiento en curso");
             }
+            markUserDocReady();
         }
         if (data) {
             state.mode = data.mode || state.mode;
@@ -208,8 +229,13 @@ export async function loadUserData(user, refreshUI) {
         newRoutines.forEach(routine => {
             if (!exerciseListeners[routine.id]) {
                 const exCol = FB.collection(FB.db, 'users', user.uid, 'routines', routine.id, 'exercises');
+                let firstExerciseSnapshot = true;
                 exerciseListeners[routine.id] = FB.onSnapshot(exCol, (exSnapshot) => {
                     const exercises = exSnapshot.docs.map(edoc => ({ id: edoc.id, ...edoc.data() }));
+                    if (firstExerciseSnapshot) {
+                        firstExerciseSnapshot = false;
+                        userDocReady.then(() => clearStaleSeries(user.uid, routine.id, exercises));
+                    }
                     // Client-side sorting based on 'order' field.
                     // Default to 0 so new items (with higher order) always go to the end.
                     exercises.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
