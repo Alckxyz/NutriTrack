@@ -88,6 +88,8 @@ export async function saveWorkout() {
         const previousRoutineId = state.lastFinishedRoutineId;
         const currentRoutineId = state.activeWorkout.routineId;
 
+        // Las series marcadas se desmarcan al terminar, listas para el próximo entreno
+        await resetRoutineSeries(currentRoutineId, null, true);
         if (previousRoutineId && previousRoutineId !== currentRoutineId) {
             await resetRoutineSeries(previousRoutineId, null, true);
         }

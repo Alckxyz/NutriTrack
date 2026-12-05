@@ -1,16 +1,14 @@
 import { state } from './state.js';
 import { t } from './i18n.js';
-import { escapeHtml, toMillis } from './utils.js';
+import { escapeHtml } from './utils.js';
+import { comparableLogs, setScore, sessionScore } from './progression-utils.js';
 
 function calculateExerciseSuggestion(ex, state) {
-    const groupId = ex.exerciseGroupId || ex.id;
-    const logs = state.workoutLogs
-        .filter(l => (l.exercises || []).some(le => le.exerciseGroupId === groupId))
-        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
-
+    // Tras un reemplazo solo se compara con sesiones del ejercicio nuevo
+    const logs = comparableLogs(state.workoutLogs, ex);
     if (logs.length === 0) return null;
 
-    const lastEx = logs[0].exercises.find(le => le.exerciseGroupId === groupId);
+    const lastEx = logs[0].ex;
     if (!lastEx || !lastEx.sets || lastEx.sets.length === 0) return null;
 
     // Logic for "Effective Weight": The weight used in the majority of sets
@@ -79,23 +77,19 @@ function calculateExerciseSuggestion(ex, state) {
 
 export function getExerciseItemHTML(ex, routine, state) {
     const isCompleted = ex.doneSeries && ex.doneSeries.length >= ex.sets;
-    const groupId = ex.exerciseGroupId || ex.id;
-    const groupLogs = state.workoutLogs.filter(l => (l.exercises || []).some(le => le.exerciseGroupId === groupId));
+    const groupLogs = comparableLogs(state.workoutLogs, ex); // más reciente primero
     let trendHtml = '';
     let lastTopSetHtml = '';
     if (groupLogs.length > 0) {
-        const lastLog = groupLogs[0];
-        const lastEx = lastLog.exercises.find(le => le.exerciseGroupId === groupId);
+        const lastEx = groupLogs[0].ex;
         if (lastEx && lastEx.sets && lastEx.sets.length > 0) {
-            const topSet = lastEx.sets.reduce((prev, curr) => (curr.weightKg * curr.reps > prev.weightKg * prev.reps) ? curr : prev);
-            lastTopSetHtml = `<div style="font-size:0.65rem; color:var(--primary); margin-top:2px;">${t('last_top_set')}: ${topSet.weightKg}kg x ${topSet.reps}</div>`;
+            const topSet = lastEx.sets.reduce((prev, curr) => setScore(lastEx, curr) > setScore(lastEx, prev) ? curr : prev);
+            const weightText = (Number(topSet.weightKg) || 0) > 0 ? `${topSet.weightKg}kg x ` : '';
+            lastTopSetHtml = `<div style="font-size:0.65rem; color:var(--primary); margin-top:2px;">${t('last_top_set')}: ${weightText}${topSet.reps}</div>`;
         }
         if (groupLogs.length >= 3) {
-            const vol1 = lastEx ? lastEx.sets.reduce((s, c) => s + (c.weightKg * c.reps), 0) : 0;
-            const prevEx = groupLogs[1].exercises.find(le => le.exerciseGroupId === groupId);
-            const vol2 = prevEx ? prevEx.sets.reduce((s, c) => s + (c.weightKg * c.reps), 0) : 0;
-            const prevEx2 = groupLogs[2].exercises.find(le => le.exerciseGroupId === groupId);
-            const vol3 = prevEx2 ? prevEx2.sets.reduce((s, c) => s + (c.weightKg * c.reps), 0) : 0;
+            // Antes usaba peso × reps y los ejercicios sin peso salían siempre "estancados"
+            const [vol1, vol2, vol3] = groupLogs.slice(0, 3).map(item => sessionScore(item.ex, 'volume'));
             if (vol1 > vol2) trendHtml = `<span title="${t('trend_desc_improving')}">${t('trend_improving')}</span>`;
             else if (vol1 <= vol2 && vol1 <= vol3) trendHtml = `<span title="${t('trend_desc_stalled')}" style="color:#ff8a80">${t('trend_stalled')}</span>`;
         }

@@ -2,6 +2,7 @@ import { state } from './state.js';
 import { Chart, registerables } from 'chart.js';
 import { t } from './i18n.js';
 import * as Utils from './utils.js';
+import { groupHistory, adjustedProgression, variantKey } from './progression-utils.js';
 
 Chart.register(...registerables);
 
@@ -76,38 +77,20 @@ function renderChart() {
 
     if (progChart) progChart.destroy();
 
-    // Filter and prepare data
-    const history = state.workoutLogs
-        .filter(log => (log.exercises || []).some(ex => ex.exerciseGroupId === currentGroupId))
-        .sort((a, b) => Utils.toMillis(a.createdAt) - Utils.toMillis(b.createdAt));
+    // Registros del grupo (más antiguo primero). Si hubo reemplazos de ejercicio
+    // "manteniendo la progresión", la línea se empalma para que no caiga.
+    const items = groupHistory(state.workoutLogs, currentGroupId);
+    const points = adjustedProgression(items, currentMetric);
+    const history = items.map(item => item.log);
 
-    const labels = history.map(log => Utils.toLocalDate(log.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
-    const data = history.map((log, idx) => {
-        const ex = log.exercises.find(e => e.exerciseGroupId === currentGroupId);
-        if (!ex || ex.sets.length === 0) return 0;
-
-        const getSetScore = (set) => {
-            if (ex.loadMode === 'bodyweight') {
-                return set.reps;
-            }
-            const multiplier = ex.loadMultiplier || 1;
-            const equivalentWeight = set.weightKg * multiplier;
-            return equivalentWeight * set.reps;
-        };
-
-        if (currentMetric === 'topSet') {
-            return Math.max(...ex.sets.map(s => getSetScore(s)));
-        } else if (currentMetric === 'volume') {
-            return ex.sets.reduce((sum, s) => sum + getSetScore(s), 0);
-        } else if (currentMetric === 'sets') {
-            return ex.sets.length;
-        }
-        return 0;
-    });
+    const labels = points.map(p => Utils.toLocalDate(p.log.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
+    const data = points.map(p => Math.round(p.adjusted * 10) / 10);
+    const variantChanges = points.filter(p => p.isVariantStart);
 
     const metricLabel = t('metric_' + (currentMetric === 'topSet' ? 'top_set' : currentMetric));
 
     renderHistoryList(history);
+    renderVariantNote(canvas, variantChanges, labels, points);
 
     progChart = new Chart(canvas.getContext('2d'), {
         type: 'line',
@@ -120,20 +103,55 @@ function renderChart() {
                 backgroundColor: 'rgba(100, 181, 246, 0.1)',
                 fill: true,
                 tension: 0.3,
-                pointRadius: 5,
-                pointBackgroundColor: '#64b5f6'
+                // Punto naranja y más grande el día que empieza un ejercicio nuevo
+                pointRadius: points.map(p => p.isVariantStart ? 8 : 5),
+                pointBackgroundColor: points.map(p => p.isVariantStart ? '#ffb74d' : '#64b5f6')
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: (ctx) => `${labels[ctx[0].dataIndex]} · ${points[ctx[0].dataIndex].variantName || ''}`,
+                        label: (ctx) => {
+                            const p = points[ctx.dataIndex];
+                            const real = Math.round(p.raw * 10) / 10;
+                            return Math.abs(p.adjusted - p.raw) < 0.05
+                                ? `${metricLabel}: ${real}`
+                                : `${metricLabel}: ${real} (real) → ${ctx.formattedValue} en la gráfica`;
+                        }
+                    }
+                }
+            },
             scales: {
                 y: { grid: { color: '#333' }, ticks: { color: '#aaa' } },
                 x: { grid: { display: false }, ticks: { color: '#aaa' } }
             }
         }
     });
+}
+
+/** Explica bajo la gráfica dónde se cambió de ejercicio. */
+function renderVariantNote(canvas, variantChanges, labels, points) {
+    const container = canvas.parentElement;
+    let note = document.getElementById('progression-variant-note');
+    if (!note) {
+        note = document.createElement('div');
+        note.id = 'progression-variant-note';
+        note.style.cssText = 'font-size: 0.72rem; color: var(--text-light); margin-top: 6px; line-height: 1.4;';
+        container.insertAdjacentElement('afterend', note);
+    }
+    if (variantChanges.length === 0 || currentMetric === 'sets') {
+        note.innerHTML = '';
+        return;
+    }
+    note.innerHTML = variantChanges.map(change => {
+        const idx = points.indexOf(change);
+        return `<div>🟠 ${labels[idx]}: cambio a <b>${Utils.escapeHtml(change.variantName || '')}</b>. La línea continúa desde el nivel anterior y sigue según tu progreso en el ejercicio nuevo.</div>`;
+    }).join('');
 }
 
 function renderHistoryList(history) {
@@ -170,16 +188,21 @@ function renderHistoryList(history) {
         const isBodyweight = ex.loadMode === 'bodyweight';
         const isTime = ex.trackingMode === 'time';
         const setsHtml = ex.sets.map((s, i) => {
-            const weightPart = isBodyweight ? '' : `${s.weightKg}kg x `;
+            const weightPart = (isBodyweight || !(Number(s.weightKg) > 0)) ? '' : `${s.weightKg}kg x `;
             const repsPart = `${s.reps}${isTime ? 's' : ''}`;
             const partialsPart = s.partialReps ? `<small style="color:var(--secondary); font-weight:bold;"> (+${s.partialReps}p)</small>` : '';
             return `<span style="background: rgba(129, 199, 132, 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(129, 199, 132, 0.2); white-space: nowrap; font-size: 0.75rem; color: var(--primary);"><small style="opacity:0.6; margin-right:3px;">${i+1}:</small>${weightPart}${repsPart}${partialsPart}</span>`;
         }).join('');
 
+        // Con varios ejercicios en el grupo, se indica cuál se hizo ese día
+        const hasVariants = new Set(history.map(l => variantKey(l.exercises.find(e => e.exerciseGroupId === currentGroupId)?.exerciseName))).size > 1;
+        const variantLabel = hasVariants ? `<span style="font-size: 0.7rem; color: var(--secondary);">${Utils.escapeHtml(ex.exerciseName || '')}</span>` : '';
+
         entry.innerHTML = `
             <div style="display: flex; justify-content: space-between; width: 100%; align-items: center; margin-bottom: 6px;">
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <span style="font-size: 0.75rem; color: var(--text-light); font-weight: 600;">${date}</span>
+                    ${variantLabel}
                     <button class="edit-btn-mini edit-log-btn" style="padding: 2px 6px; font-size: 0.65rem;">✏️</button>
                 </div>
                 <span style="font-size: 0.65rem; color: var(--text-light); opacity: 0.8;">${ex.sets.length} ${t('sets')}</span>

@@ -221,8 +221,10 @@ async function saveCurrentSet(refreshUI) {
     let done = [...(exercise.doneSeries || [])];
     if (!done.includes(setIndex)) done.push(setIndex);
     
-    // Call background update
-    import('./exercise-logic.js').then(m => m.updateExercise(routineId, exerciseId, { doneSeries: done }));
+    // Se espera a que se guarde: si no, al terminar el entreno esta escritura
+    // podía llegar después del desmarcado y dejar las series en verde
+    await import('./exercise-logic.js').then(m => m.updateExercise(routineId, exerciseId, { doneSeries: done }))
+        .catch(err => console.warn("Could not mark series:", err));
 
     const isLastSetOfEx = setIndex === currentExSession.targetSets - 1;
     const isLastEx = exIndex === state.activeWorkout.exercises.length - 1;
