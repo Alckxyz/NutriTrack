@@ -4,7 +4,7 @@ import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import { dom } from './dom-elements.js';
 
-export function updateExerciseNamesDatalist() {
+function updateExerciseNamesDatalist() {
     const datalist = document.getElementById('exercise-names-list');
     if (!datalist) return;
     const names = new Set();
@@ -37,13 +37,13 @@ export function addExercise(routineId) {
     if (trackingModeSelect && repsLabel) {
         trackingModeSelect.onchange = () => {
             const isTime = trackingModeSelect.value === 'time';
-            repsLabel.textContent = isTime ? t('duration_label', state.language) : t('reps', state.language);
+            repsLabel.textContent = isTime ? t('duration_label') : t('reps');
             repsLabel.setAttribute('data-t', isTime ? 'duration_label' : 'reps');
             if (timeModeGroup) timeModeGroup.classList.toggle('hidden', !isTime);
         };
         trackingModeSelect.value = 'reps';
         if (timeModeGroup) timeModeGroup.classList.add('hidden');
-        repsLabel.textContent = t('reps', state.language);
+        repsLabel.textContent = t('reps');
     }
 
     if (loadModeSelect && weightGroup) {
@@ -68,7 +68,7 @@ export function addExercise(routineId) {
     dom.exRoutineId.value = routineId;
     dom.exEditId.value = '';
     const titleEl = document.getElementById('ex-modal-title');
-    if (titleEl) titleEl.textContent = t('add_exercise', state.language);
+    if (titleEl) titleEl.textContent = t('add_exercise');
     modal.style.display = 'block';
     setTimeout(() => dom.exName.focus(), 10);
 }
@@ -119,7 +119,7 @@ export function editExercise(routineId, exerciseId) {
     if (trackingModeSelect && repsLabel) {
         const isTime = ex.trackingMode === 'time';
         trackingModeSelect.value = ex.trackingMode || 'reps';
-        repsLabel.textContent = isTime ? t('duration_label', state.language) : t('reps', state.language);
+        repsLabel.textContent = isTime ? t('duration_label') : t('reps');
         repsLabel.setAttribute('data-t', isTime ? 'duration_label' : 'reps');
         if (timeModeGroup) {
             timeModeGroup.classList.toggle('hidden', !isTime);
@@ -129,7 +129,7 @@ export function editExercise(routineId, exerciseId) {
         
         trackingModeSelect.onchange = () => {
             const isNowTime = trackingModeSelect.value === 'time';
-            repsLabel.textContent = isNowTime ? t('duration_label', state.language) : t('reps', state.language);
+            repsLabel.textContent = isNowTime ? t('duration_label') : t('reps');
             repsLabel.setAttribute('data-t', isNowTime ? 'duration_label' : 'reps');
             if (timeModeGroup) timeModeGroup.classList.toggle('hidden', !isNowTime);
         };
@@ -138,7 +138,7 @@ export function editExercise(routineId, exerciseId) {
     dom.exRoutineId.value = routineId;
     dom.exEditId.value = exerciseId;
     const titleEl = document.getElementById('ex-modal-title');
-    if (titleEl) titleEl.textContent = t('edit_btn', state.language);
+    if (titleEl) titleEl.textContent = t('edit_btn');
     dom.exerciseModal.style.display = 'block';
     setTimeout(() => dom.exName.focus(), 10);
 }
@@ -178,7 +178,7 @@ export async function handleExerciseSubmit(e, refreshUI) {
 
     // Find existing group for synchronization
     const allExercises = state.routines.flatMap(r => r.exercises || []);
-    const existingSameName = allExercises.find(ex => ex.name.toLowerCase() === name.toLowerCase());
+    const existingSameName = allExercises.find(ex => (ex.name || '').toLowerCase() === name.toLowerCase());
 
     if (editId) {
         // When editing an existing instance, propagate to all others in the group
@@ -256,7 +256,7 @@ export async function updateExercise(routineId, exerciseId, data) {
 
 export async function deleteExercise(routineId, exerciseId) {
     if (!state.user) return false;
-    if (!(await Utils.confirmAction(t('delete_btn', state.language), t('confirm', state.language), { okText: t('delete_btn', state.language), isDanger: true }))) return false;
+    if (!(await Utils.confirmAction(t('delete_btn'), t('confirm'), { okText: t('delete_btn'), isDanger: true }))) return false;
     try {
         const docRef = FB.doc(FB.db, 'users', state.user.uid, 'routines', routineId, 'exercises', exerciseId);
         await FB.deleteDoc(docRef);
@@ -268,18 +268,25 @@ export async function deleteExercise(routineId, exerciseId) {
 }
 
 export async function replaceExercise(routineId, oldExId, newName, keepProgression, refreshUI) {
-    if (!state.user) return;
+    if (!state.user || !newName) return;
     const routine = state.routines.find(r => r.id === routineId);
     const oldEx = routine?.exercises.find(e => e.id === oldExId);
     if (!oldEx) return;
     try {
         const colRef = FB.collection(FB.db, 'users', state.user.uid, 'routines', routineId, 'exercises');
+        // Copia toda la configuración (antes se perdían unidad, modo tiempo, rango de reps
+        // y el orden, así que el ejercicio nuevo saltaba al principio de la rutina)
+        const { id, doneSeries, createdAt, updatedAt, ...config } = oldEx;
         await FB.addDoc(colRef, {
-            name: newName, sets: oldEx.sets, reps: oldEx.reps, weight: oldEx.weight,
-            loadMode: oldEx.loadMode || 'external_total', loadMultiplier: oldEx.loadMultiplier || 1,
-            restBetweenSets: oldEx.restBetweenSets, restBetweenExercises: oldEx.restBetweenExercises,
+            ...config,
+            name: newName,
+            loadMode: oldEx.loadMode || 'external_total',
+            loadMultiplier: oldEx.loadMultiplier || 1,
+            order: oldEx.order ?? 0,
             exerciseGroupId: keepProgression ? (oldEx.exerciseGroupId || oldEx.id) : Utils.uuidv4(),
-            isVariantChange: keepProgression, doneSeries: [], createdAt: FB.serverTimestamp()
+            isVariantChange: keepProgression,
+            doneSeries: [],
+            createdAt: FB.serverTimestamp()
         });
         const oldRef = FB.doc(FB.db, 'users', state.user.uid, 'routines', routineId, 'exercises', oldExId);
         await FB.deleteDoc(oldRef);

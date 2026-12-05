@@ -1,5 +1,4 @@
 import { t } from './i18n.js';
-import { state } from './state.js';
 
 export const exerciseSettingsModals = `
     <!-- Modal for Exercise Settings -->

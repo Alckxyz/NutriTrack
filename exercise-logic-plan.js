@@ -1,4 +1,3 @@
-import * as FB from './firebase-config.js';
 import { state } from './state.js';
 import * as Utils from './utils.js';
 
@@ -9,7 +8,7 @@ export function initExercisePlansLogic(refreshUI) {
             const newId = 'ep_' + Date.now();
             state.exercisePlans.push({
                 id: newId,
-                name: state.language === 'es' ? 'Nuevo Plan' : 'New Plan'
+                name: 'Nuevo Plan'
             });
             import('./state.js').then(m => m.saveState(() => {
                 renderExercisePlansManagementList(refreshUI);
@@ -27,7 +26,7 @@ export function renderExercisePlansManagementList(refreshUI) {
         const item = document.createElement('div');
         item.className = 'library-item';
         item.innerHTML = `
-            <div style="flex: 1;"><input type="text" class="plan-name-input" value="${plan.name}" style="background: transparent; border: none; color: white; width: 100%;"></div>
+            <div style="flex: 1;"><input type="text" class="plan-name-input" value="${Utils.escapeHtml(plan.name)}" style="background: transparent; border: none; color: white; width: 100%;"></div>
             <div class="library-item-actions"><button class="delete-btn" style="padding: 4px 8px;">×</button></div>
         `;
         const nameInput = item.querySelector('.plan-name-input');
@@ -39,8 +38,8 @@ export function renderExercisePlansManagementList(refreshUI) {
             }
         };
         item.querySelector('.delete-btn').onclick = async () => {
-            if (state.exercisePlans.length <= 1) return alert(state.language === 'es' ? "Debes tener al menos un plan." : "You must have at least one plan.");
-            if (await Utils.confirmAction(state.language === 'es' ? "¿Borrar este plan?" : "Delete this plan?", state.language === 'es' ? "Borrar Plan" : "Delete Plan", { isDanger: true })) {
+            if (state.exercisePlans.length <= 1) return alert("Debes tener al menos un plan.");
+            if (await Utils.confirmAction("¿Borrar este plan?", "Borrar Plan", { isDanger: true })) {
                 state.exercisePlans = state.exercisePlans.filter(p => p.id !== plan.id);
                 if (state.currentExercisePlanId === plan.id) state.currentExercisePlanId = state.exercisePlans[0].id;
                 import('./state.js').then(m => m.saveState(() => {

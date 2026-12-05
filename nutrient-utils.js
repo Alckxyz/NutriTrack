@@ -1,7 +1,7 @@
 import { state, fetchFoodConversions } from './state.js';
 import { t } from './i18n.js';
 import * as FB from './firebase-config.js';
-import { confirmAction } from './utils.js';
+import { confirmAction, escapeHtml } from './utils.js';
 
 /**
  * Reference Daily Intake (RDI/RDA) for Adults.
@@ -34,7 +34,7 @@ export const NUTRIENT_RDA = {
     'Cobre': { male: 0.9, female: 0.9, unit: 'mg' },
     'Manganeso': { male: 2.3, female: 1.8, unit: 'mg' },
     'Selenio': { male: 55, female: 55, unit: 'mcg' },
-    'Yodo': { male: 1500, female: 150, unit: 'mcg' }
+    'Yodo': { male: 150, female: 150, unit: 'mcg' } // antes decía 1500 para hombres (error)
 };
 
 export const VITAMIN_NAMES = [
@@ -179,8 +179,8 @@ export function addNutrientRowToContainer(containerId, name = '', value = '', li
     const row = document.createElement('div');
     row.className = 'nutrient-input-row';
     row.innerHTML = `
-        <input type="text" placeholder="Name (e.g. Vit B12)" value="${name}" required class="nutrient-name" ${listId ? `list="${listId}"` : ''}>
-        <input type="number" step="0.001" placeholder="Value" value="${value}" required class="nutrient-value">
+        <input type="text" placeholder="Nombre (ej. Vitamina B12)" value="${escapeHtml(name)}" required class="nutrient-name" ${listId ? `list="${listId}"` : ''}>
+        <input type="number" step="0.001" placeholder="Valor" value="${escapeHtml(value)}" required class="nutrient-value">
         <button type="button" class="remove-row-btn">×</button>
     `;
     row.querySelector('.remove-row-btn').onclick = () => row.remove();
@@ -199,10 +199,10 @@ export function addConversionRow(containerId, name = '', quantity = '1', weight 
     if (ownerId) row.dataset.ownerId = ownerId;
     
     row.innerHTML = `
-        <input type="number" step="any" min="0.01" value="${quantity}" required class="conv-qty" style="width: 55px;" title="Cantidad" ${isOwner ? '' : 'disabled'}>
-        <input type="text" placeholder="${t('unit_name_placeholder', state.language)}" value="${name}" required class="conv-name" style="flex: 1;" ${isOwner ? '' : 'disabled'}>
+        <input type="number" step="any" min="0.01" value="${escapeHtml(quantity)}" required class="conv-qty" style="width: 55px;" title="Cantidad" ${isOwner ? '' : 'disabled'}>
+        <input type="text" placeholder="${t('unit_name_placeholder')}" value="${escapeHtml(name)}" required class="conv-name" style="flex: 1;" ${isOwner ? '' : 'disabled'}>
         <span style="font-size: 0.8rem; color: var(--text-light); margin: 0 2px;">=</span>
-        <input type="number" step="any" min="0" placeholder="g/ml" value="${weight}" required class="conv-weight" style="width: 65px;" title="Peso total" ${isOwner ? '' : 'disabled'}>
+        <input type="number" step="any" min="0" placeholder="g/ml" value="${escapeHtml(weight)}" required class="conv-weight" style="width: 65px;" title="Peso total" ${isOwner ? '' : 'disabled'}>
         <span style="font-size: 0.7rem; color: var(--text-light);">g/ml</span>
         <button type="button" class="remove-row-btn" ${isOwner ? '' : 'style="display:none"'}>×</button>
     `;
@@ -210,9 +210,7 @@ export function addConversionRow(containerId, name = '', quantity = '1', weight 
     const removeBtn = row.querySelector('.remove-row-btn');
     removeBtn.onclick = async () => {
         if (id && state.user && ownerId === state.user.uid) {
-            const confirmMsg = t('confirm_delete_conversion', state.language);
-            const msg = confirmMsg === 'confirm_delete_conversion' ? "¿Borrar esta conversión?" : confirmMsg;
-            if (!(await confirmAction(msg, t('confirm', state.language), { okText: t('delete_btn', state.language), isDanger: true }))) return;
+            if (!(await confirmAction(t('confirm_delete_conversion'), t('confirm'), { okText: t('delete_btn'), isDanger: true }))) return;
             
             const foodId = document.getElementById('db-edit-id').value;
             try {

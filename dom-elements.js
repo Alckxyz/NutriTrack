@@ -5,7 +5,6 @@
  */
 export const dom = {
     get modalsOutlet() { return document.getElementById('modals-outlet'); },
-    get mealsList() { return document.getElementById('meals-list'); },
     get foodModal() { return document.getElementById('food-modal'); },
     get dbModal() { return document.getElementById('db-modal'); },
     get libraryModal() { return document.getElementById('library-modal'); },
@@ -22,7 +21,6 @@ export const dom = {
     get selectedFoodName() { return document.getElementById('selected-food-name'); },
     get defaultConvHint() { return document.getElementById('default-conv-hint'); },
     get foodAmountInput() { return document.getElementById('food-amount'); },
-    get foodUnitSelector() { return document.getElementById('food-unit'); },
     get confirmAddFoodBtn() { return document.getElementById('confirm-add-food'); },
     get libraryList() { return document.getElementById('library-list'); },
     get librarySearchInput() { return document.getElementById('library-search-input'); },
@@ -113,8 +111,6 @@ export const dom = {
     get displayNameInput() { return document.getElementById('display-name-input'); },
     get saveProfileBtn() { return document.getElementById('save-profile-btn'); },
     // Exercise elements
-    get manageRoutinesModal() { return document.getElementById('manage-routines-modal'); },
-    get manageRoutinesList() { return document.getElementById('manage-routines-list'); },
     get exerciseModal() { return document.getElementById('exercise-modal'); },
     get exerciseForm() { return document.getElementById('exercise-form'); },
     get exRoutineId() { return document.getElementById('ex-routine-id'); },
@@ -125,13 +121,9 @@ export const dom = {
     get exWeight() { return document.getElementById('ex-weight'); },
     get exRestSets() { return document.getElementById('ex-rest-sets'); },
     get exRestExercises() { return document.getElementById('ex-rest-exercises'); },
-    get exSaveBtn() { return document.getElementById('ex-save-btn'); },
     get exerciseForm() { return document.getElementById('exercise-form'); },
     // Meal Prompt Modal
     get mealPromptModal() { return document.getElementById('meal-prompt-modal'); },
     get mealPromptInput() { return document.getElementById('meal-prompt-input'); },
     get confirmMealBtn() { return document.getElementById('confirm-meal-btn'); },
-    get routinePromptModal() { return document.getElementById('routine-prompt-modal'); },
-    get routinePromptInput() { return document.getElementById('routine-prompt-input'); },
-    get confirmRoutineBtn() { return document.getElementById('confirm-routine-btn'); }
 };

@@ -14,7 +14,7 @@ export function initWeightUI(refreshUI) {
     dom.weightBtn.onclick = () => {
         dom.weightModal.style.display = 'block';
         const dateInput = document.getElementById('weight-date-input');
-        if (dateInput) dateInput.value = new Date().toISOString().split('T')[0];
+        if (dateInput) dateInput.value = Utils.toLocalDateString();
         refreshWeightUI();
     };
 
@@ -60,7 +60,7 @@ export async function saveWeightEntry() {
 
 export async function deleteWeightEntry(id) {
     if (!state.user) return;
-    if (await Utils.confirmAction("¿Borrar este registro?", t('confirm', state.language), { okText: t('delete_btn', state.language), isDanger: true })) {
+    if (await Utils.confirmAction("¿Borrar este registro?", t('confirm'), { okText: t('delete_btn'), isDanger: true })) {
         try {
             const docRef = FB.doc(FB.db, 'users', state.user.uid, 'weightEntries', id);
             await FB.deleteDoc(docRef);
@@ -78,9 +78,9 @@ async function checkRecalculateAlert(newWeightKg) {
         if (diff > 0.04) { // 4% change
             const diffPct = (diff * 100).toFixed(1);
             if (await Utils.confirmAction(
-                t('weight_recalculate_alert', state.language).replace('{diff}', diffPct), 
+                t('weight_recalculate_alert').replace('{diff}', diffPct), 
                 "Nuevo Peso Detectado",
-                { okText: t('recalculate_now_btn', state.language), isDanger: false }
+                { okText: t('recalculate_now_btn'), isDanger: false }
             )) {
                 dom.weightModal.style.display = 'none';
                 dom.settingsBtn.click();
@@ -91,14 +91,21 @@ async function checkRecalculateAlert(newWeightKg) {
 }
 
 export function refreshWeightUI() {
+    updateDashboardReminder();
+    // El gráfico y el historial solo se redibujan si el modal está abierto
+    // (antes se recreaba el gráfico en cada actualización de Firebase)
+    if (!dom.weightModal || dom.weightModal.style.display !== 'block') return;
     renderWeightHistory();
     renderWeightChart();
     renderWeightAnalysis();
     renderAutoCoach();
-    updateDashboardReminder();
 }
 
 function updateDashboardReminder() {
+    if (!state.user) {
+        dom.weightReminder.classList.add('hidden');
+        return;
+    }
     if (!state.weightEntries || state.weightEntries.length === 0) {
         dom.weightReminder.classList.remove('hidden');
         return;
@@ -124,7 +131,7 @@ function renderWeightHistory() {
         div.innerHTML = `
             <div class="library-item-info">
                 <strong>${entry.weight} ${entry.unit}</strong> <small>(${date})</small>
-                ${entry.note ? `<br><small style="color:var(--text-light)">${entry.note}</small>` : ''}
+                ${entry.note ? `<br><small style="color:var(--text-light)">${Utils.escapeHtml(entry.note)}</small>` : ''}
             </div>
             <button class="delete-btn" style="padding: 2px 8px;">×</button>
         `;
@@ -135,8 +142,9 @@ function renderWeightHistory() {
 
 function renderWeightAnalysis() {
     const panel = dom.weightAnalysisPanel;
-    if (!panel || !state.weightEntries || state.weightEntries.length < 2) {
-        panel.innerHTML = `<p>${t('trend_no_data', state.language)}</p>`;
+    if (!panel) return;
+    if (!state.weightEntries || state.weightEntries.length < 2) {
+        panel.innerHTML = `<p>${t('trend_no_data')}</p>`;
         return;
     }
 
@@ -157,21 +165,22 @@ function renderWeightAnalysis() {
         const goal = state.goals.calculatorInputs?.goal || 'maintain';
         
         if (goal === 'lose') {
-            if (weeklyChange < -0.2) trendMsg = t('trend_losing_slow', state.language);
-            else if (weeklyChange < -1.5) trendMsg = t('trend_losing_fast', state.language);
-            else trendMsg = t('trend_losing_stalled', state.language);
+            // El caso "rápido" debe ir primero (antes nunca se alcanzaba)
+            if (weeklyChange < -1.5) trendMsg = t('trend_losing_fast');
+            else if (weeklyChange < -0.2) trendMsg = t('trend_losing_slow');
+            else trendMsg = t('trend_losing_stalled');
         } else if (goal === 'gain') {
-            if (weeklyChange > 0.1 && weeklyChange < 0.5) trendMsg = t('trend_gaining_slow', state.language);
-            else if (weeklyChange > 0.5) trendMsg = t('trend_gaining_fast', state.language);
-            else trendMsg = t('trend_gaining_stalled', state.language);
+            if (weeklyChange > 0.1 && weeklyChange < 0.5) trendMsg = t('trend_gaining_slow');
+            else if (weeklyChange > 0.5) trendMsg = t('trend_gaining_fast');
+            else trendMsg = t('trend_gaining_stalled');
         } else {
-            trendMsg = t('trend_maintain_stable', state.language);
+            trendMsg = t('trend_maintain_stable');
         }
     }
 
     panel.innerHTML = `
         <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-            <span>${t('trend_gain_total', state.language).replace('{val}', totalChange)}</span>
+            <span>${t('trend_gain_total').replace('{val}', totalChange)}</span>
             <span style="color:var(--primary)">${trendMsg}</span>
         </div>
     `;
@@ -183,7 +192,7 @@ function renderAutoCoach() {
     if (!coachContent || !applyBtn) return;
 
     if (!state.weightEntries || state.weightEntries.length < 2) {
-        coachContent.innerHTML = `<p style="color:var(--text-light); font-style:italic;">${t('coach_no_data', state.language)}</p>`;
+        coachContent.innerHTML = `<p style="color:var(--text-light); font-style:italic;">${t('coach_no_data')}</p>`;
         applyBtn.classList.add('hidden');
         return;
     }
@@ -198,7 +207,7 @@ function renderAutoCoach() {
     });
 
     if (weekNowEntries.length < 2 || weekPrevEntries.length < 1) {
-        coachContent.innerHTML = `<p style="color:var(--text-light); font-style:italic;">${t('coach_no_data', state.language)}</p>`;
+        coachContent.innerHTML = `<p style="color:var(--text-light); font-style:italic;">${t('coach_no_data')}</p>`;
         applyBtn.classList.add('hidden');
         return;
     }
@@ -224,53 +233,53 @@ function renderAutoCoach() {
     if (userGoal === 'gain') {
         if (pctChange >= 0.20 && pctChange <= 0.60) {
             onTrack = true;
-            statusMsg = t('coach_status_on_track', state.language);
+            statusMsg = t('coach_status_on_track');
         } else if (pctChange < 0.20) {
-            statusMsg = t('coach_status_too_slow', state.language);
+            statusMsg = t('coach_status_too_slow');
             recommendationKcal = 200;
         } else {
-            statusMsg = t('coach_status_too_fast', state.language);
+            statusMsg = t('coach_status_too_fast');
             recommendationKcal = -150;
         }
     } else if (userGoal === 'lose') {
         if (pctChange <= -0.45 && pctChange >= -1.1) {
             onTrack = true;
-            statusMsg = t('coach_status_on_track', state.language);
+            statusMsg = t('coach_status_on_track');
         } else if (pctChange > -0.45) {
-            statusMsg = t('coach_status_too_slow', state.language);
+            statusMsg = t('coach_status_too_slow');
             recommendationKcal = -200;
         } else {
-            statusMsg = t('coach_status_too_fast', state.language);
+            statusMsg = t('coach_status_too_fast');
             recommendationKcal = 200;
         }
     } else { // maintain
         if (pctChange >= -0.30 && pctChange <= 0.30) {
             onTrack = true;
-            statusMsg = t('coach_status_on_track', state.language);
+            statusMsg = t('coach_status_on_track');
         } else if (pctChange > 0.30) {
-            statusMsg = t('coach_status_too_fast', state.language);
+            statusMsg = t('coach_status_too_fast');
             recommendationKcal = -150;
         } else {
-            statusMsg = t('coach_status_too_slow', state.language);
+            statusMsg = t('coach_status_too_slow');
             recommendationKcal = 150;
         }
     }
 
-    const goalLabel = t(`coach_goal_${userGoal === 'lose' ? 'cut' : userGoal === 'gain' ? 'bulk' : 'maintain'}`, state.language);
+    const goalLabel = t(`coach_goal_${userGoal === 'lose' ? 'cut' : userGoal === 'gain' ? 'bulk' : 'maintain'}`);
     
     coachContent.innerHTML = `
         <div style="margin-bottom:8px;">
             <strong>Objetivo actual:</strong> <span style="color:var(--secondary)">${goalLabel}</span>
         </div>
         <div style="margin-bottom:8px; color: ${onTrack ? 'var(--primary)' : '#ff8a80'};">
-            ${t('coach_trend_msg', state.language).replace('{kg}', diffKg.toFixed(2)).replace('{pct}', pctChange.toFixed(2))}
+            ${t('coach_trend_msg').replace('{kg}', diffKg.toFixed(2)).replace('{pct}', pctChange.toFixed(2))}
         </div>
         <div style="font-weight:bold; margin-bottom:4px;">${statusMsg}</div>
     `;
 
     if (recommendationKcal !== 0) {
         applyBtn.classList.remove('hidden');
-        applyBtn.textContent = t('coach_apply_btn', state.language).replace('{delta}', (recommendationKcal > 0 ? '+' : '') + recommendationKcal);
+        applyBtn.textContent = t('coach_apply_btn').replace('{delta}', (recommendationKcal > 0 ? '+' : '') + recommendationKcal);
         applyBtn.onclick = async () => {
             state.goals.calories = (state.goals.calories || 2000) + recommendationKcal;
             // Also store coach info for analytics if needed
@@ -278,7 +287,7 @@ function renderAutoCoach() {
             state.goals.lastCoachDate = Date.now();
             
             await saveState();
-            import('./utils.js').then(u => u.showToast("✅ " + t('profile_updated', state.language)));
+            Utils.showToast("✅ " + t('profile_updated'));
             renderAutoCoach();
         };
     } else {

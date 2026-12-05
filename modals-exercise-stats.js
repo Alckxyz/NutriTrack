@@ -1,12 +1,11 @@
 import { t } from './i18n.js';
-import { state } from './state.js';
 
 export const statsModals = `
     <!-- Modal for Exercise Progression Charts -->
     <div id="progression-modal" class="modal">
         <div class="modal-content" style="max-width: 650px;">
             <span class="close-btn">&times;</span>
-            <h2 data-t="progression_chart_title">${t('progression_chart_title', state.language)}</h2>
+            <h2 data-t="progression_chart_title">${t('progression_chart_title')}</h2>
             
             <div style="display: flex; gap: 10px; align-items: flex-end; margin-top: 1rem;">
                 <div class="form-group" style="flex: 1; margin-bottom: 0;">

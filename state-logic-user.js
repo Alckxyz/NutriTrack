@@ -1,12 +1,22 @@
-import { state } from './state-base.js';
+import { state, createDefaultUserData } from './state-base.js';
 import * as FB from './firebase-config.js';
 import { _rawFoods, updateMergedFoodList } from './state-logic-sync.js';
+import { toMillis, showToast } from './utils.js';
 
 let userDataListener = null;
 let userFoodsListener = null;
 let weightEntriesListener = null;
 let routinesListener = null;
+let workoutLogsListener = null;
 let exerciseListeners = {};
+
+function stopUserListeners() {
+    [userDataListener, userFoodsListener, weightEntriesListener, routinesListener, workoutLogsListener]
+        .forEach(unsub => { if (unsub) unsub(); });
+    userDataListener = userFoodsListener = weightEntriesListener = routinesListener = workoutLogsListener = null;
+    Object.values(exerciseListeners).forEach(unsub => unsub());
+    exerciseListeners = {};
+}
 
 export function getCurrentMeals() {
     if (state.mode === 'standard') {
@@ -59,9 +69,7 @@ export const saveState = async (callback) => {
     const uid = state.user.uid;
     const dataToSave = {
         mode: state.mode,
-        language: state.language,
         displayName: state.displayName,
-        meals: state.meals, // keep for backward compatibility
         standardPlans: state.standardPlans,
         currentStandardPlanId: state.currentStandardPlanId,
         dailyPlans: state.dailyPlans,
@@ -83,38 +91,58 @@ export const saveState = async (callback) => {
     }
 };
 
-export async function loadUserData(user, refreshUI) {
-    state.user = user;
-    
-    if (userDataListener) userDataListener();
-    if (userFoodsListener) userFoodsListener();
-    if (weightEntriesListener) weightEntriesListener();
-    
-    if (!user) {
-        userDataListener = null;
-        userFoodsListener = null;
-        weightEntriesListener = null;
-        
-        if (routinesListener) routinesListener();
-        routinesListener = null;
-        Object.values(exerciseListeners).forEach(unsub => unsub());
-        exerciseListeners = {};
+/**
+ * Guarda en Firebase el entrenamiento en curso (o lo borra si ya no hay).
+ * Así sobrevive a una recarga de la página o al cambio de dispositivo.
+ */
+export async function persistActiveWorkout() {
+    if (!state.user) return;
+    const userDocRef = FB.doc(FB.db, 'users', state.user.uid);
+    const value = state.activeWorkout ? state.activeWorkout : FB.deleteField();
+    try {
+        // updateDoc reemplaza el campo completo (setDoc con merge mezclaría series viejas)
+        await FB.updateDoc(userDocRef, { activeWorkout: value });
+    } catch (error) {
+        if (error.code === 'not-found') {
+            await FB.setDoc(userDocRef, { activeWorkout: state.activeWorkout || null }, { merge: true });
+        } else {
+            console.error("No se pudo guardar el entrenamiento en curso:", error);
+        }
+    }
+}
 
-        _rawFoods.personal = [];
+export async function loadUserData(user, refreshUI) {
+    stopUserListeners();
+    // Limpia los datos de la cuenta anterior (o de la sesión cerrada)
+    Object.assign(state, createDefaultUserData());
+    state.user = user;
+    _rawFoods.personal = [];
+
+    if (!user) {
         updateMergedFoodList();
+        if (refreshUI) refreshUI();
         return;
     }
 
     const userDocRef = FB.doc(FB.db, 'users', user.uid);
+    let isFirstUserSnapshot = true;
     userDataListener = FB.onSnapshot(userDocRef, (snapshot) => {
         const data = snapshot.data();
+        // El entrenamiento en curso se recupera solo al cargar la página;
+        // después manda la copia en memoria, que es la que se va modificando.
+        if (isFirstUserSnapshot) {
+            isFirstUserSnapshot = false;
+            if (data && data.activeWorkout && data.activeWorkout.exercises) {
+                state.activeWorkout = data.activeWorkout;
+                state.expandedRoutines.add(data.activeWorkout.routineId); // mostrar sus series
+                showToast("🏋️ Se recuperó tu entrenamiento en curso");
+            }
+        }
         if (data) {
             state.mode = data.mode || state.mode;
-            state.language = data.language || state.language;
             state.displayName = data.displayName || user.displayName || '';
-            if (data.meals) state.meals = data.meals;
-            
-            // Migration for users without standardPlans
+
+            // Migración: cuentas antiguas guardaban un único plan en "meals"
             if (data.standardPlans) {
                 state.standardPlans = data.standardPlans;
             } else if (data.meals && data.meals.length > 0) {
@@ -206,12 +234,12 @@ export async function loadUserData(user, refreshUI) {
 
     const logsCol = FB.collection(FB.db, 'users', user.uid, 'workoutLogs');
     const logsQuery = FB.query(logsCol, FB.orderBy('createdAt', 'desc'));
-    FB.onSnapshot(logsQuery, (snapshot) => {
-        state.workoutLogs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    workoutLogsListener = FB.onSnapshot(logsQuery, (snapshot) => {
+        // Ordena en el cliente: los registros manuales antiguos guardaban la fecha
+        // como número y Firestore los ordena aparte de los Timestamp.
+        state.workoutLogs = snapshot.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }))
+            .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
         if (refreshUI) refreshUI();
     }, (err) => console.error("Workout logs sync error:", err));
-}
-
-export async function loadDailyPlanForDate(date, refreshUI) {
-    if (refreshUI) refreshUI();
 }

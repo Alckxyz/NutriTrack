@@ -13,10 +13,7 @@
         {
           "imports": {
             "sortablejs": "https://esm.sh/sortablejs@1.15.2",
-            "chart.js": "https://esm.sh/chart.js@4.4.1",
-            "firebase/app": "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js",
-            "firebase/auth": "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js",
-            "firebase/database": "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"
+            "chart.js": "https://esm.sh/chart.js@4.4.1"
           }
         }
     </script>
@@ -38,7 +35,7 @@
                 <button id="manage-db-btn" class="secondary-btn" data-t="manage_db">🍎 Food List</button>
                 <button id="manage-recipes-btn" class="secondary-btn" data-t="manage_recipes">📖 Recipes</button>
                 <button id="weight-btn" class="secondary-btn" data-t="weight_btn">⚖️ Peso</button>
-                <button id="settings-btn" class="secondary-btn" title="Settings" data-t="settings_btn">⚙️ Settings</button>
+                <button id="settings-btn" class="secondary-btn" title="Ajustes" data-t="settings_btn">⚙️ Settings</button>
             </div>
             <div id="exercises-tools" class="header-tools-group hidden">
                 <button id="exercise-settings-btn" class="secondary-btn" title="Ajustes de Entrenamiento" data-t="exercise_settings_btn">⚙️ Ajustes</button>
@@ -46,10 +43,10 @@
             <div id="user-profile" class="hidden" style="position: relative; cursor: pointer;">
                 <img id="user-avatar" src="" alt="Avatar" style="width: 32px; height: 32px; border-radius: 50%; display: block;">
                 <div id="logout-dropdown" class="hidden" style="position: absolute; top: calc(100% + 10px); right: 0; background: var(--card-bg); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 8px; min-width: 100px; padding: 4px; z-index: 1000;">
-                    <button id="logout-btn" class="secondary-btn" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 0.85rem;">Logout</button>
+                    <button id="logout-btn" class="secondary-btn" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 0.85rem;">Cerrar sesión</button>
                 </div>
             </div>
-            <button id="login-btn" class="primary-btn">Login with Google</button>
+            <button id="login-btn" class="primary-btn">Iniciar sesión con Google</button>
             <input type="file" id="file-input" style="display: none;">
         </div>
     </header>
@@ -106,9 +103,9 @@
                     </div>
                     <div id="date-picker-container" class="date-picker-container hidden">
                         <div class="date-picker-controls">
-                            <button id="prev-day-btn" class="secondary-btn" title="Previous Day">&larr;</button>
+                            <button id="prev-day-btn" class="secondary-btn" title="Día anterior">&larr;</button>
                             <input type="date" id="plan-date-picker">
-                            <button id="next-day-btn" class="secondary-btn" title="Next Day">&rarr;</button>
+                            <button id="next-day-btn" class="secondary-btn" title="Día siguiente">&rarr;</button>
                         </div>
                         <span id="day-name-display"></span>
                     </div>
@@ -161,7 +158,7 @@
     <div id="modals-outlet"></div>
 
     <div class="fab-container">
-        <button id="open-db-modal" class="fab" title="Add Food to List">+</button>
+        <button id="open-db-modal" class="fab" title="Añadir alimento a la lista">+</button>
     </div>
 
     <!-- Datalists for micronutrient name suggestions -->

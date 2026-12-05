@@ -77,7 +77,7 @@ export function initGoalsUI(refreshCallback) {
         const speed = dom.wizSpeed.value;
 
         if (!age || !height || !weight) {
-            alert('Please fill all mandatory fields');
+            alert('Completa todos los campos obligatorios');
             return null;
         }
 
@@ -182,15 +182,16 @@ export function initGoalsUI(refreshCallback) {
         dom.wizardResults.classList.remove('hidden');
         dom.calculateApplyBtn.classList.remove('hidden');
 
+        // Antes usaba nombres de propiedad que no existían y los avisos nunca se mostraban
         let summary = `
-            <strong>• Target:</strong> ${result.calories} kcal<br>
-            <strong>• Protein:</strong> ${result.protein}g (${result.pFactorUsed} g/kg)${result.appliedProteinReduction ? ' [Reduced to min]' : ''}<br>
-            <strong>• Carbs:</strong> ${result.carbs}g ${result.appliedCarbMin ? ' [Forced Minimum]' : ''}<br>
-            <strong>• Fat:</strong> ${result.fat}g ${result.appliedFatMin ? ' [Reduced to min]' : ''}<br>
-            <strong>• Fiber:</strong> ${result.fiber}g<br>
+            <strong>• Objetivo:</strong> ${result.calories} kcal<br>
+            <strong>• Proteína:</strong> ${result.protein}g (${result.pFactorUsed} g/kg)${result.appliedProteinRed ? ' [reducida al mínimo]' : ''}<br>
+            <strong>• Carbohidratos:</strong> ${result.carbs}g${result.appliedCarbMinFixed ? ' [mínimo forzado]' : ''}<br>
+            <strong>• Grasas:</strong> ${result.fat}g${result.appliedFatMin ? ' [reducidas al mínimo]' : ''}<br>
+            <strong>• Fibra:</strong> ${result.fiber}g<br>
         `;
-        if (result.appliedMinKcal) summary += `<span style="color:#ff8a80; font-size:0.7rem;">* Adjusted to safety calorie floor.</span>`;
-        
+        if (result.appliedSafetyMin) summary += `<span style="color:#ff8a80; font-size:0.7rem;">* Ajustado al mínimo de calorías seguro.</span>`;
+
         dom.wizardSummaryText.innerHTML = summary;
     };
 

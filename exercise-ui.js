@@ -4,6 +4,7 @@ import * as Logic from './exercise-logic.js';
 import Sortable from 'sortablejs';
 import { updatePlanSelector, updateRoutineSelector } from './exercise-ui-utils.js';
 import { getExerciseItemHTML } from './exercise-ui-components.js';
+import { escapeHtml } from './utils.js';
 
 export function renderRoutines() {
     const list = document.getElementById('routines-list');
@@ -23,7 +24,7 @@ export function renderRoutines() {
 
     list.innerHTML = '';
     if (routinesOfPlan.length === 0) {
-        list.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-light); border:1px dashed var(--border); border-radius:12px;">${state.language === 'es' ? 'Añade rutinas a este plan para empezar' : 'Add routines to this plan to start'}</div>`;
+        list.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-light); border:1px dashed var(--border); border-radius:12px;">${'Añade rutinas a este plan para empezar'}</div>`;
     }
 
     routinesOfPlan.forEach(routine => {
@@ -42,18 +43,18 @@ export function renderRoutines() {
                 <div class="routine-select-box ${isSelected ? 'active' : ''} ${isLastFinished ? 'finished' : ''}"></div>
             </div>
             <div class="routine-title-group" style="flex: 1;">
-                <h3 class="routine-name-editable" style="cursor: pointer;" data-placeholder="${t('untitled_routine', state.language)}">${routine.name || t('untitled_routine', state.language)}</h3>
+                <h3 class="routine-name-editable" style="cursor: pointer;" data-placeholder="${t('untitled_routine')}">${escapeHtml(routine.name || t('untitled_routine'))}</h3>
             </div>
             <div class="meal-header-actions">
-                <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:black; border:none; padding:4px 10px;">${t('start_workout', state.language)}</button>
-                <button class="edit-btn-mini edit-routine-trigger" title="${t('edit_btn', state.language)}">✏️</button>
-                <button class="edit-btn-mini reset-routine-series" title="${t('reset_series', state.language)}">🔄</button>
+                <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:black; border:none; padding:4px 10px;">${t('start_workout')}</button>
+                <button class="edit-btn-mini edit-routine-trigger" title="${t('edit_btn')}">✏️</button>
+                <button class="edit-btn-mini reset-routine-series" title="${t('reset_series')}">🔄</button>
 
                 <span class="drag-handle" title="Reordenar rutinas">☰</span>
             </div>
         </div>
-        <div class="exercise-items">${routine.exercises.map(ex => getExerciseItemHTML(ex, routine, state)).join('')}</div>
-        <div class="meal-footer"><button class="add-btn add-ex-trigger">${t('add_exercise', state.language)}</button></div>`;
+        <div class="exercise-items">${(routine.exercises || []).map(ex => getExerciseItemHTML(ex, routine, state)).join('')}</div>
+        <div class="meal-footer"><button class="add-btn add-ex-trigger">${t('add_exercise')}</button></div>`;
 
         attachRoutineEvents(card, routine);
         list.appendChild(card);
@@ -61,6 +62,9 @@ export function renderRoutines() {
 
     });
 
+    // Destruye el Sortable anterior: si no, se acumula uno por cada render
+    const existingSortable = Sortable.get(list);
+    if (existingSortable) existingSortable.destroy();
     new Sortable(list, {
         animation: 150, handle: '.drag-handle',
         onEnd: () => {
@@ -112,16 +116,16 @@ function attachRoutineEvents(card, routine) {
     
     if (state.activeWorkout && state.activeWorkout.routineId === routine.id) {
         if (!state.user || !state.user.uid) {
-            workoutBtn.textContent = state.language === 'es' ? "Cargando..." : "Loading...";
+            workoutBtn.textContent = "Cargando...";
             workoutBtn.disabled = true;
         } else {
-            workoutBtn.textContent = t('finish_workout', state.language);
+            workoutBtn.textContent = t('finish_workout');
             workoutBtn.disabled = false;
         }
         workoutBtn.style.background = 'var(--secondary)';
         highlightActiveSet(card);
     } else {
-        workoutBtn.textContent = t('start_workout', state.language);
+        workoutBtn.textContent = t('start_workout');
         workoutBtn.style.background = 'var(--primary)';
     }
 

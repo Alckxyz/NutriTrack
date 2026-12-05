@@ -6,10 +6,21 @@ let remainingSeconds = 0;
 let isPaused = false;
 let onTimerComplete = null;
 let skipResolver = null;
+let hideTimeout = null;
+// Cada temporizador nuevo incrementa este número; las secuencias antiguas lo
+// comparan y se detienen (antes un "saltar" podía reactivar un temporizador cerrado)
+let timerRunId = 0;
 
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let audioCtx = null;
 
 function playBeep() {
+    // Se crea al primer uso (tras una acción del usuario) para que el navegador permita el sonido
+    if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const oscillator = audioCtx.createOscillator();
     const gainNode = audioCtx.createGain();
     oscillator.connect(gainNode);
@@ -37,7 +48,8 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
 
     if (!timerUI || !display || !label) return;
 
-    clearInterval(timerInterval);
+    stopTimer();
+    const runId = timerRunId;
     isPaused = false;
     onTimerComplete = onFinishCallback;
     timerUI.classList.remove('hidden');
@@ -46,39 +58,54 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
     if (type !== 'exercise') {
         // Standard rest timer logic
         remainingSeconds = typeof config === 'number' ? config : config.duration;
-        label.textContent = type === 'sets' ? t('timer_set_rest', state.language) : t('timer_ex_rest', state.language);
+        label.textContent = type === 'sets' ? t('timer_set_rest') : t('timer_ex_rest');
         updateDisplay();
         startInternalInterval();
     } else {
-        // Complex exercise timer logic with 5s prep
+        // Temporizador de ejercicio con 10 s de preparación
         const duration = typeof config === 'number' ? config : config.duration;
         const mode = typeof config === 'object' ? config.mode : 'single';
         
-        runExerciseSequence(duration, mode, label);
+        runExerciseSequence(duration, mode, label, runId);
     }
 }
 
-async function runExerciseSequence(duration, mode, label) {
-    // 1. First Preparation (10s)
-    label.textContent = `[1/1] ${t('prep_countdown', state.language)}`;
-    if (mode === 'unilateral') label.textContent = `[1/2] ${t('prep_countdown', state.language)}`;
+/** Detiene el temporizador actual y cualquier secuencia pendiente. */
+function stopTimer() {
+    timerRunId++;
+    clearInterval(timerInterval);
+    clearTimeout(hideTimeout);
+    skipResolver = null;
+    onTimerComplete = null;
+}
+
+async function runExerciseSequence(duration, mode, label, runId) {
+    const cancelled = () => runId !== timerRunId;
+
+    // 1. Preparación (10 s)
+    label.textContent = `[1/1] ${t('prep_countdown')}`;
+    if (mode === 'unilateral') label.textContent = `[1/2] ${t('prep_countdown')}`;
     
     await countdown(10);
-    
-    // 2. First Side / Single Side
-    label.textContent = mode === 'unilateral' ? t('limb_left', state.language) : t('timer_exercise', state.language);
+    if (cancelled()) return;
+
+    // 2. Primer lado / ejercicio
+    label.textContent = mode === 'unilateral' ? t('limb_left') : t('timer_exercise');
     await countdown(duration);
-    
+    if (cancelled()) return;
+
     if (mode === 'unilateral') {
-        // 3. Second Preparation (10s)
-        label.textContent = `[2/2] ${t('prep_countdown', state.language)}`;
+        // 3. Segunda preparación (10 s)
+        label.textContent = `[2/2] ${t('prep_countdown')}`;
         await countdown(10);
-        
-        // 4. Second Side
-        label.textContent = t('limb_right', state.language);
+        if (cancelled()) return;
+
+        // 4. Segundo lado
+        label.textContent = t('limb_right');
         await countdown(duration);
+        if (cancelled()) return;
     }
-    
+
     finishTimer();
 }
 
@@ -135,8 +162,9 @@ function finishTimer() {
         onTimerComplete();
         onTimerComplete = null;
     }
-    // Keep UI visible at 00:00 for a moment or hide
-    setTimeout(() => {
+    // Se oculta a los 2 s, salvo que mientras tanto empiece otro temporizador
+    clearTimeout(hideTimeout);
+    hideTimeout = setTimeout(() => {
         const timerUI = document.getElementById('rest-timer-ui');
         if (timerUI) timerUI.classList.add('hidden');
     }, 2000);
@@ -164,14 +192,13 @@ export function initTimerUI() {
     }
 
     resetBtn.onclick = () => {
-        // Just hide for now on reset or we could restart with previous val
-        clearInterval(timerInterval);
+        stopTimer();
         const timerUI = document.getElementById('rest-timer-ui');
         if (timerUI) timerUI.classList.add('hidden');
     };
 
     closeBtn.onclick = () => {
-        clearInterval(timerInterval);
+        stopTimer();
         const timerUI = document.getElementById('rest-timer-ui');
         if (timerUI) timerUI.classList.add('hidden');
     };

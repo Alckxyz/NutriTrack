@@ -8,25 +8,11 @@ export async function createNewRoutine(refreshUI) {
     if (!state.user) return alert("Inicia sesión para crear rutinas");
     
     openRoutinePromptModal({
-        title: t('add_routine', state.language),
-        label: t('prompt_new_routine', state.language),
-        button: state.language === 'es' ? 'Crear' : 'Create',
+        title: t('add_routine'),
+        label: t('prompt_new_routine'),
+        button: 'Crear',
         initialValue: '',
         onConfirm: (name) => performRoutineCreation(name, refreshUI)
-    });
-}
-
-export async function openRenameRoutineModal(routineId) {
-    if (!state.user) return;
-    const routine = state.routines.find(r => r.id === routineId);
-    if (!routine) return;
-
-    openRoutinePromptModal({
-        title: state.language === 'es' ? 'Renombrar Rutina' : 'Rename Routine',
-        label: t('prompt_rename_routine', state.language),
-        button: state.language === 'es' ? 'Guardar' : 'Save',
-        initialValue: routine.name || '',
-        onConfirm: (newName) => renameRoutine(routineId, newName)
     });
 }
 
@@ -80,7 +66,7 @@ async function performRoutineCreation(name, refreshUI) {
         }
 
         await import('./state.js').then(m => m.saveState(() => {
-            Utils.showToast("✅ " + (state.language === 'es' ? "Rutina creada" : "Routine created"));
+            Utils.showToast("✅ " + ("Rutina creada"));
             if (refreshUI) refreshUI();
         }));
     } catch (e) { 
@@ -91,8 +77,14 @@ async function performRoutineCreation(name, refreshUI) {
 
 export async function deleteRoutine(routineId) {
     if (!state.user) return false;
-    if (!(await Utils.confirmAction(t('confirm_delete_routine', state.language), t('confirm', state.language), { okText: t('delete_btn', state.language), isDanger: true }))) return false;
+    if (!(await Utils.confirmAction(t('confirm_delete_routine'), t('confirm'), { okText: t('delete_btn'), isDanger: true }))) return false;
     try {
+        // Firestore no borra subcolecciones solo: se eliminan antes los ejercicios
+        // (antes quedaban huérfanos en la base de datos)
+        const routine = state.routines.find(r => r.id === routineId);
+        await Promise.all((routine?.exercises || []).map(ex =>
+            FB.deleteDoc(FB.doc(FB.db, 'users', state.user.uid, 'routines', routineId, 'exercises', ex.id))
+        ));
         const docRef = FB.doc(FB.db, 'users', state.user.uid, 'routines', routineId);
         await FB.deleteDoc(docRef);
         return true;
@@ -116,7 +108,7 @@ export async function resetRoutineSeries(routineId, refreshUI, silent = false) {
     if (!routine || !routine.exercises) return;
     
     if (!silent) {
-        if (!(await Utils.confirmAction(t('confirm_reset_series', state.language), t('confirm', state.language), { okText: t('reset_series', state.language), isDanger: true }))) return;
+        if (!(await Utils.confirmAction(t('confirm_reset_series'), t('confirm'), { okText: t('reset_series'), isDanger: true }))) return;
     }
 
     try {
@@ -157,7 +149,7 @@ export function renderRoutinesManagementList(refreshUI) {
         const item = document.createElement('div');
         item.className = 'library-item';
         item.innerHTML = `
-            <div style="flex: 1;"><input type="text" class="routine-name-input" value="${routine.name || ''}" style="background: transparent; border: none; color: white; width: 100%;"></div>
+            <div style="flex: 1;"><input type="text" class="routine-name-input" value="${Utils.escapeHtml(routine.name || '')}" style="background: transparent; border: none; color: white; width: 100%;"></div>
             <div class="library-item-actions"><button class="delete-btn" style="padding: 4px 8px;">×</button></div>`;
         const nameInput = item.querySelector('.routine-name-input');
         nameInput.onblur = () => { if (nameInput.value.trim() && nameInput.value.trim() !== routine.name) renameRoutine(routine.id, nameInput.value.trim()).then(() => { if (refreshUI) refreshUI(); }); };
@@ -218,11 +210,11 @@ function renderRoutineEditorExercises(routine, container, refreshUI) {
         item.dataset.id = ex.id;
         item.innerHTML = `
             <div class="library-item-info">
-                <strong>${ex.name}</strong><br>
+                <strong>${Utils.escapeHtml(ex.name)}</strong><br>
                 <small style="color:var(--text-light);">${ex.sets} series x ${ex.reps} reps</small>
             </div>
             <div class="library-item-actions">
-                <button class="delete-btn remove-ex-btn" style="padding: 4px 8px; margin-right: 4px;" title="${t('delete_btn', state.language)}">🗑️</button>
+                <button class="delete-btn remove-ex-btn" style="padding: 4px 8px; margin-right: 4px;" title="${t('delete_btn')}">🗑️</button>
                 <span class="drag-handle" style="font-size: 1.2rem; cursor: grab; padding: 4px 8px;">☰</span>
             </div>
         `;
@@ -244,6 +236,8 @@ function renderRoutineEditorExercises(routine, container, refreshUI) {
     });
 
     import('sortablejs').then(({ default: Sortable }) => {
+        const existing = Sortable.get(container);
+        if (existing) existing.destroy();
         new Sortable(container, {
             animation: 150,
             handle: '.drag-handle',

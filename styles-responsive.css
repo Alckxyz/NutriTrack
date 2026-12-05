@@ -172,10 +172,6 @@
         width: auto;
     }
 
-    .ai-suggestion-box {
-        margin-right: 0 !important;
-        width: 100%;
-    }
     .stat-item .value {
         font-size: 0.95rem;
     }

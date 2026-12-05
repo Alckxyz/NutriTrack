@@ -1,4 +1,6 @@
-import { state } from './state.js';
+import { state, saveState } from './state.js';
+import { updateExercise } from './exercise-logic-exercise.js';
+import { resetRoutineSeries } from './exercise-logic-routine.js';
 import * as FB from './firebase-config.js';
 import * as Utils from './utils.js';
 
@@ -7,7 +9,7 @@ import * as Utils from './utils.js';
  */
 export async function saveWorkout() {
     if (!state.user || !state.user.uid) {
-        alert(state.language === 'es' ? "Debes iniciar sesión antes de guardar el entrenamiento" : "You must be logged in before saving the workout");
+        alert("Debes iniciar sesión antes de guardar el entrenamiento");
         return false;
     }
 
@@ -40,6 +42,8 @@ export async function saveWorkout() {
                     exerciseGroupId: String(ex.exerciseGroupId || ex.exerciseId || ''),
                     loadMode: String(ex.loadMode || 'external_total'),
                     loadMultiplier: Number(ex.loadMultiplier) || 1,
+                    weightUnit: String(ex.weightUnit || 'kg'),
+                    trackingMode: String(ex.trackingMode || 'reps'),
                     partialRepsEnabled: !!ex.partialRepsEnabled,
                     createdAt: ex.createdAt || FB.Timestamp.now(),
                     notes: String(ex.notes || ''),
@@ -55,8 +59,6 @@ export async function saveWorkout() {
             startedAt: state.activeWorkout.startedAt,
             createdAt: FB.serverTimestamp()
         };
-
-        console.log("Saving Workout Data:", workoutData);
 
         await FB.addDoc(colRef, workoutData);
         
@@ -78,7 +80,7 @@ export async function saveWorkout() {
                 }
             }
             
-            await import('./exercise-logic.js').then(m => m.updateExercise(routineId, exerciseId, { weight: dominantWeight }))
+            await updateExercise(routineId, exerciseId, { weight: dominantWeight })
                 .catch(err => console.warn("Could not update base weight", err));
         }
 
@@ -87,20 +89,20 @@ export async function saveWorkout() {
         const currentRoutineId = state.activeWorkout.routineId;
 
         if (previousRoutineId && previousRoutineId !== currentRoutineId) {
-            await import('./exercise-logic.js').then(m => m.resetRoutineSeries(previousRoutineId, null, true));
+            await resetRoutineSeries(previousRoutineId, null, true);
         }
 
         state.lastFinishedRoutineId = currentRoutineId;
-        await import('./state.js').then(m => m.saveState());
+        await saveState();
 
-        Utils.showToast("✅ " + (state.language === 'es' ? "Entrenamiento guardado" : "Workout saved"));
+        Utils.showToast("✅ " + ("Entrenamiento guardado"));
         return true;
     } catch (error) {
         console.error("Error saving workout log:", error);
         if (error.code === 'permission-denied') {
-            alert(state.language === 'es' ? "Error de permisos: Asegúrate de estar autenticado correctamente." : "Permission denied: Ensure you are logged in correctly.");
+            alert("Error de permisos: Asegúrate de estar autenticado correctamente.");
         } else {
-            alert(state.language === 'es' ? "Error al guardar: " + (error.message || error) : "Error saving: " + (error.message || error));
+            alert("Error al guardar: " + (error.message || error));
         }
         return false;
     }

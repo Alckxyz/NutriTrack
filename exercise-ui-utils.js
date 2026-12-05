@@ -29,7 +29,7 @@ export function updateRoutineSelector(routineSelect, routinesOfPlan, renderRouti
     routinesOfPlan.forEach(r => {
         const opt = document.createElement('option');
         opt.value = r.id;
-        opt.textContent = r.name || t('untitled_routine', state.language);
+        opt.textContent = r.name || t('untitled_routine');
         if (state.selectedRoutineId === r.id) opt.selected = true;
         routineSelect.appendChild(opt);
     });

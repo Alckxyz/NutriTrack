@@ -144,7 +144,7 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
                 await import('./state.js').then(m => m.fetchFoodConversions(savedId));
             }
             
-            Utils.showToast("✅ " + t('paste_success_msg', state.language));
+            Utils.showToast("✅ " + t('paste_success_msg'));
             dom.pasteArea.value = '';
             
             setTimeout(() => {
@@ -155,7 +155,7 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
 
         } catch (e) {
             console.error("Paste failed", e);
-            Utils.showToast("❌ " + t('paste_error_msg', state.language));
+            Utils.showToast("❌ " + t('paste_error_msg'));
         } finally {
             setTimeout(() => {
                 btn.disabled = false;

@@ -1,27 +1,26 @@
 import { t } from './i18n.js';
-import { state } from './state.js';
 
 export const editorModals = `
     <!-- Modal for adding/editing exercises -->
     <div id="exercise-modal" class="modal">
         <div class="modal-content" style="max-width: 450px;">
             <span class="close-btn">&times;</span>
-            <h2 id="ex-modal-title" data-t="add_exercise">${t('add_exercise', state.language)}</h2>
+            <h2 id="ex-modal-title" data-t="add_exercise">${t('add_exercise')}</h2>
             <form id="exercise-form">
                 <input type="hidden" id="ex-routine-id">
                 <input type="hidden" id="ex-edit-id">
                 <div class="form-group">
-                    <label data-t="prompt_exercise_name">${t('prompt_exercise_name', state.language)}</label>
+                    <label data-t="prompt_exercise_name">${t('prompt_exercise_name')}</label>
                     <input type="text" id="ex-name" required placeholder="Ej: Press de Banca" list="exercise-names-list">
                     <datalist id="exercise-names-list"></datalist>
                 </div>
                 <div class="stats-form-grid">
                     <div class="form-group">
-                        <label data-t="sets">${t('sets', state.language)}</label>
+                        <label data-t="sets">${t('sets')}</label>
                         <input type="number" id="ex-sets" value="3" min="1">
                     </div>
                     <div class="form-group">
-                        <label id="ex-reps-label" data-t="reps">${t('reps', state.language)}</label>
+                        <label id="ex-reps-label" data-t="reps">${t('reps')}</label>
                         <div style="display: flex; gap: 4px; align-items: center;">
                             <input type="number" id="ex-reps" value="10" min="1" placeholder="Objetivo" style="flex: 1;">
                             <div style="display: flex; flex-direction: column; gap: 2px;">
@@ -31,12 +30,12 @@ export const editorModals = `
                         </div>
                     </div>
                     <div class="form-group">
-                        <label data-t="weight">${t('weight', state.language)}</label>
+                        <label data-t="weight">${t('weight')}</label>
                         <div style="display: flex; gap: 4px;">
                             <input type="number" id="ex-weight" value="0" step="any" min="0" style="flex: 1;">
                             <select id="ex-weight-unit" class="settings-select" style="width: 85px; padding: 10px;">
                                 <option value="kg">kg</option>
-                                <option value="plates" data-t="unit_plates">${t('unit_plates', state.language)}</option>
+                                <option value="plates" data-t="unit_plates">${t('unit_plates')}</option>
                             </select>
                         </div>
                     </div>
@@ -79,15 +78,15 @@ export const editorModals = `
                 </div>
                 <div class="stats-form-grid">
                     <div class="form-group">
-                        <label data-t="rest_between_sets">${t('rest_between_sets', state.language)}</label>
+                        <label data-t="rest_between_sets">${t('rest_between_sets')}</label>
                         <input type="number" id="ex-rest-sets" value="1" min="0" step="0.1">
                     </div>
                     <div class="form-group">
-                        <label data-t="rest_between_exercises">${t('rest_between_exercises', state.language)}</label>
+                        <label data-t="rest_between_exercises">${t('rest_between_exercises')}</label>
                         <input type="number" id="ex-rest-exercises" value="2" min="0" step="0.1">
                     </div>
                 </div>
-                <button type="submit" id="ex-save-btn" class="primary-btn" style="width: 100%; margin-top: 10px;" data-t="confirm">${t('confirm', state.language)}</button>
+                <button type="submit" id="ex-save-btn" class="primary-btn" style="width: 100%; margin-top: 10px;" data-t="confirm">${t('confirm')}</button>
             </form>
         </div>
     </div>
@@ -96,7 +95,7 @@ export const editorModals = `
     <div id="replace-exercise-modal" class="modal">
         <div class="modal-content" style="max-width: 400px;">
             <span class="close-btn">&times;</span>
-            <h2 data-t="replace_exercise">${t('replace_exercise', state.language)}</h2>
+            <h2 data-t="replace_exercise">${t('replace_exercise')}</h2>
             <div class="form-group" style="margin-top: 1rem;">
                 <label data-t="prompt_exercise_name">Nuevo nombre:</label>
                 <input type="text" id="replace-ex-name" required>
@@ -104,7 +103,7 @@ export const editorModals = `
             <div class="form-group">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                     <input type="checkbox" id="replace-ex-keep-prog" checked>
-                    <span data-t="keep_progression">${t('keep_progression', state.language)}</span>
+                    <span data-t="keep_progression">${t('keep_progression')}</span>
                 </label>
             </div>
             <button id="confirm-replace-btn" class="primary-btn" style="width: 100%;">Reemplazar</button>

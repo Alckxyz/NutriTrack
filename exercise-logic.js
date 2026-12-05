@@ -1,8 +1,6 @@
-import { state } from './state.js';
+import { state, saveState } from './state.js';
 import * as FB from './firebase-config.js';
-import { t } from './i18n.js';
 import * as Utils from './utils.js';
-import { dom } from './dom-elements.js';
 import { initWorkoutLogic } from './workout-logic.js';
 import { initProgressionUI } from './progression-logic.js';
 
@@ -31,28 +29,10 @@ export function initExerciseLogic(refreshUI) {
     if (exForm) exForm.onsubmit = (e) => handleExerciseSubmit(e, refreshUI);
 }
 
-// removed function openManageRoutinesModal() {}
-// removed function renderRoutinesManagementList() {}
-// removed function createNewRoutine() {}
-// removed function deleteRoutine() {}
-// removed function renameRoutine() {}
-// removed function addExercise() {}
-// removed function editExercise() {}
-// removed function handleExerciseSubmit() {}
-// removed function updateExercise() {}
-// removed function deleteExercise() {}
-// removed function replaceExercise() {}
-// removed function reorderRoutines() {}
-// removed function reorderExercises() {}
-// removed function initExercisePlansLogic() {}
-// removed function renderExercisePlansManagementList() {}
-// removed function selectExercisePlan() {}
-// removed function resetRoutineSeries() {}
-
 export async function selectRoutine(routineId, refreshUI) {
     if (!state.user) return;
     state.selectedRoutineId = routineId;
-    import('./state.js').then(m => m.saveState(refreshUI));
+    saveState(refreshUI);
 }
 
 function initExerciseSettings(refreshUI) {
@@ -72,7 +52,7 @@ function initExerciseSettings(refreshUI) {
     if (timerCheck) {
         timerCheck.onchange = (e) => {
             state.timerEnabled = e.target.checked;
-            import('./state.js').then(m => m.saveState());
+            saveState();
         };
     }
 
@@ -83,7 +63,11 @@ function initExerciseSettings(refreshUI) {
                 name: r.name,
                 exercises: (r.exercises || []).map(ex => ({
                     name: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight,
-                    loadMode: ex.loadMode, loadMultiplier: ex.loadMultiplier,
+                    minReps: ex.minReps ?? null, maxReps: ex.maxReps ?? null,
+                    weightUnit: ex.weightUnit || 'kg', weightPerPlate: ex.weightPerPlate ?? null,
+                    trackingMode: ex.trackingMode || 'reps', timeMode: ex.timeMode || 'single',
+                    partialRepsEnabled: !!ex.partialRepsEnabled,
+                    loadMode: ex.loadMode || 'external_total', loadMultiplier: ex.loadMultiplier || 1,
                     restBetweenSets: ex.restBetweenSets, restBetweenExercises: ex.restBetweenExercises
                 }))
             }));
@@ -109,7 +93,10 @@ function initExerciseSettings(refreshUI) {
                         Utils.showToast("✅ Importación completada");
                         modal.style.display = 'none';
                     }
-                } catch (err) { console.error("Import failed", err); }
+                } catch (err) {
+                    console.error("Import failed", err);
+                    Utils.showToast("❌ No se pudo importar el archivo");
+                }
             };
             input.click();
         };
@@ -121,6 +108,8 @@ async function importRoutineWithExercises(routineData) {
     const colRef = FB.collection(FB.db, 'users', state.user.uid, 'routines');
     const newRoutineDoc = await FB.addDoc(colRef, {
         name: routineData.name || "Rutina Importada",
+        planId: state.currentExercisePlanId,
+        order: state.routines.reduce((max, r) => Math.max(max, r.order || 0), -1) + 1,
         createdAt: FB.serverTimestamp()
     });
     if (routineData.exercises && Array.isArray(routineData.exercises)) {

@@ -182,10 +182,6 @@ main {
     display: none;
 }
 
-.routine-header {
-    cursor: pointer;
-}
-
 .routine-header .meal-header-actions button,
 .routine-header .meal-header-actions .drag-handle,
 .routine-header .routine-name-editable {
@@ -242,6 +238,7 @@ main {
 }
 
 .routine-header {
+    cursor: pointer;
     background: #252525;
     padding: 1rem;
     display: flex;
@@ -312,6 +309,7 @@ main {
     flex: 1;
     display: flex;
     justify-content: center;
+    align-items: center;
     gap: 4px;
 }
 
@@ -341,32 +339,6 @@ main {
 
 .exercise-config span strong {
     color: var(--text);
-}
-
-.ai-suggestion-box.increase {
-    border-color: rgba(129, 199, 132, 0.4);
-    background: rgba(129, 199, 132, 0.08) !important;
-}
-
-.ai-suggestion-box.decrease {
-    border-color: rgba(255, 138, 128, 0.4);
-    background: rgba(255, 138, 128, 0.08) !important;
-}
-
-.ai-suggestion-box.push {
-    border-color: rgba(100, 181, 246, 0.4);
-}
-
-.series-dots-container {
-    display: flex; 
-    gap: 4px; 
-    align-items: center;
-}
-
-.exercise-actions-group {
-    display: flex; 
-    align-items: center; 
-    gap: 6px;
 }
 
 .series-dot {

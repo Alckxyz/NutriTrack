@@ -44,14 +44,14 @@ export function showProgression(groupId) {
     // Fill select with all unique groups
     const groupsMap = new Map();
     state.workoutLogs.forEach(log => {
-        log.exercises.forEach(ex => {
+        (log.exercises || []).forEach(ex => {
             const gid = ex.exerciseGroupId || ex.exerciseId;
             if (!groupsMap.has(gid)) groupsMap.set(gid, ex.exerciseName);
         });
     });
     // Add groups from current routines too (in case no logs yet)
     state.routines.forEach(r => {
-        r.exercises.forEach(ex => {
+        (r.exercises || []).forEach(ex => {
             const gid = ex.exerciseGroupId || ex.id;
             if (!groupsMap.has(gid)) groupsMap.set(gid, ex.name);
         });
@@ -78,7 +78,7 @@ function renderChart() {
 
     // Filter and prepare data
     const history = state.workoutLogs
-        .filter(log => log.exercises.some(ex => ex.exerciseGroupId === currentGroupId))
+        .filter(log => (log.exercises || []).some(ex => ex.exerciseGroupId === currentGroupId))
         .sort((a, b) => Utils.toMillis(a.createdAt) - Utils.toMillis(b.createdAt));
 
     const labels = history.map(log => Utils.toLocalDate(log.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
@@ -105,7 +105,7 @@ function renderChart() {
         return 0;
     });
 
-    const metricLabel = t('metric_' + (currentMetric === 'topSet' ? 'top_set' : currentMetric), state.language);
+    const metricLabel = t('metric_' + (currentMetric === 'topSet' ? 'top_set' : currentMetric));
 
     renderHistoryList(history);
 
@@ -182,14 +182,14 @@ function renderHistoryList(history) {
                     <span style="font-size: 0.75rem; color: var(--text-light); font-weight: 600;">${date}</span>
                     <button class="edit-btn-mini edit-log-btn" style="padding: 2px 6px; font-size: 0.65rem;">✏️</button>
                 </div>
-                <span style="font-size: 0.65rem; color: var(--text-light); opacity: 0.8;">${ex.sets.length} ${t('sets', state.language)}</span>
+                <span style="font-size: 0.65rem; color: var(--text-light); opacity: 0.8;">${ex.sets.length} ${t('sets')}</span>
             </div>
             <div style="display: flex; flex-wrap: wrap; gap: 5px; width: 100%;">
                 ${setsHtml}
             </div>
             ${ex.notes ? `
                 <div style="width: 100%; background: rgba(100, 181, 246, 0.08); padding: 8px; border-radius: 6px; border-left: 3px solid var(--secondary); margin-top: 6px;">
-                    <span style="font-size: 0.8rem; color: var(--text); font-style: italic; display: block;">" ${ex.notes} \"</span>
+                    <span style="font-size: 0.8rem; color: var(--text); font-style: italic; display: block;">"${Utils.escapeHtml(ex.notes)}"</span>
                 </div>
             ` : ''}
         `;
@@ -206,7 +206,7 @@ async function openManualLogModal(logId = null) {
     // Find exercise from current group to know its tracking mode
     let targetExDef = null;
     state.routines.forEach(r => {
-        const found = r.exercises.find(e => (e.exerciseGroupId || e.id) === currentGroupId);
+        const found = (r.exercises || []).find(e => (e.exerciseGroupId || e.id) === currentGroupId);
         if (found) targetExDef = found;
     });
     const isTimeBased = targetExDef?.trackingMode === 'time';
@@ -231,19 +231,19 @@ async function openManualLogModal(logId = null) {
         logData = state.workoutLogs.find(l => l.id === logId);
         exData = logData?.exercises.find(e => e.exerciseGroupId === currentGroupId);
         titleEl.textContent = "Editar Sesión";
-        dateIn.value = Utils.toLocalDate(logData.createdAt).toISOString().split('T')[0];
+        dateIn.value = Utils.toLocalDateString(Utils.toLocalDate(logData.createdAt));
         notesIn.value = exData?.notes || '';
         const weightHeader = setsList.previousElementSibling?.children[0];
         const repsHeader = setsList.previousElementSibling?.children[2];
-        if (weightHeader) weightHeader.textContent = isPlates ? (state.language === 'es' ? 'Placas' : 'Plates') : (state.language === 'es' ? 'Peso' : 'Weight');
+        if (weightHeader) weightHeader.textContent = isPlates ? 'Placas' : 'Peso';
         if (repsHeader) repsHeader.textContent = (exData?.trackingMode === 'time' || isTimeBased) ? 'Seg' : 'Reps';
     } else {
         titleEl.textContent = "Registrar Sesión Pasada";
-        dateIn.value = new Date().toISOString().split('T')[0];
+        dateIn.value = Utils.toLocalDateString();
         notesIn.value = '';
         const weightHeader = setsList.previousElementSibling?.children[0];
         const repsHeader = setsList.previousElementSibling?.children[2];
-        if (weightHeader) weightHeader.textContent = isPlates ? (state.language === 'es' ? 'Placas' : 'Plates') : (state.language === 'es' ? 'Peso' : 'Weight');
+        if (weightHeader) weightHeader.textContent = isPlates ? 'Placas' : 'Peso';
         if (repsHeader) repsHeader.textContent = isTimeBased ? 'Seg' : 'Reps';
     }
 
@@ -253,7 +253,7 @@ async function openManualLogModal(logId = null) {
         row.style.gap = '8px';
         row.style.alignItems = 'center';
         row.style.flexWrap = 'wrap';
-        const weightUnitLabel = isPlates ? (state.language === 'es' ? 'placas' : 'plates') : 'kg';
+        const weightUnitLabel = isPlates ? 'placas' : 'kg';
         row.innerHTML = `
             <div style="display: flex; align-items: center; gap: 4px;">
                 <input type="number" class="manual-weight" value="${weight}" style="width: 50px; padding: 6px; font-size: 0.8rem;" placeholder="0">
@@ -268,7 +268,7 @@ async function openManualLogModal(logId = null) {
                 <div style="display: flex; align-items: center; gap: 4px;">
                     <span style="font-size: 0.7rem;">+</span>
                     <input type="number" class="manual-partial-reps" value="${partialReps}" style="width: 45px; padding: 6px; font-size: 0.8rem; border-color: var(--secondary);" placeholder="0">
-                    <span style="font-size: 0.65rem; color: var(--secondary);">${t('partial_reps_short', state.language)}</span>
+                    <span style="font-size: 0.65rem; color: var(--secondary);">${t('partial_reps_short')}</span>
                 </div>
             ` : ''}
             <button class="delete-btn remove-set" style="padding: 2px 6px; margin-left: auto; font-size: 0.7rem;">×</button>
@@ -305,37 +305,45 @@ async function openManualLogModal(logId = null) {
         // Find exercise name from current group
         let exName = "Ejercicio";
         state.routines.forEach(r => {
-            const found = r.exercises.find(e => (e.exerciseGroupId || e.id) === currentGroupId);
+            const found = (r.exercises || []).find(e => (e.exerciseGroupId || e.id) === currentGroupId);
             if (found) exName = found.name;
         });
 
-        const exercises = [{
-            exerciseId: currentGroupId,
-            exerciseName: exName,
+        const exerciseEntry = {
+            exerciseId: exData?.exerciseId || currentGroupId,
+            exerciseName: exData?.exerciseName || exName,
             exerciseGroupId: currentGroupId,
             sets: sets,
             notes: notes,
-            loadMode: targetExDef?.loadMode || 'external_total',
-            loadMultiplier: targetExDef?.loadMultiplier || 1,
-            weightUnit: targetExDef?.weightUnit || 'kg'
-        }];
-
-        const workoutData = {
-            routineId: 'manual',
-            routineName: 'Registro Manual',
-            exercises: exercises,
-            createdAt: timestamp,
-            startedAt: timestamp
+            loadMode: exData?.loadMode || targetExDef?.loadMode || 'external_total',
+            loadMultiplier: exData?.loadMultiplier || targetExDef?.loadMultiplier || 1,
+            weightUnit: exData?.weightUnit || targetExDef?.weightUnit || 'kg',
+            trackingMode: exData?.trackingMode || targetExDef?.trackingMode || 'reps'
         };
-
         try {
             const FB = await import('./firebase-config.js');
-            if (logId) {
+            const createdAt = FB.Timestamp.fromMillis(timestamp);
+            if (logId && logData) {
+                // Editar: solo se reemplaza ESTE ejercicio dentro de la sesión.
+                // Antes se sobrescribía la sesión entera y se borraban los demás ejercicios.
+                const current = logData.exercises || [];
+                const exercises = current.some(e => e.exerciseGroupId === currentGroupId)
+                    ? current.map(e => e.exerciseGroupId === currentGroupId ? exerciseEntry : e)
+                    : [...current, exerciseEntry];
                 const docRef = FB.doc(FB.db, 'users', state.user.uid, 'workoutLogs', logId);
-                await FB.updateDoc(docRef, workoutData);
+                await FB.updateDoc(docRef, {
+                    exercises,
+                    createdAt
+                });
             } else {
                 const colRef = FB.collection(FB.db, 'users', state.user.uid, 'workoutLogs');
-                await FB.addDoc(colRef, workoutData);
+                await FB.addDoc(colRef, {
+                    routineId: 'manual',
+                    routineName: 'Registro Manual',
+                    exercises: [exerciseEntry],
+                    createdAt,
+                    startedAt: createdAt
+                });
             }
             modal.style.display = 'none';
             Utils.showToast("✅ Registro guardado");

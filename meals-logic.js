@@ -1,6 +1,5 @@
-import { state, saveState, getCurrentMeals } from './state.js';
-import { confirmAction } from './utils.js';
-import * as Utils from './utils.js';
+import { state, saveState, getCurrentMeals, setCurrentMeals, fetchFoodConversions, createFoodSnapshot, getItemRatio, resolveItemFood } from './state.js';
+import { confirmAction, escapeHtml } from './utils.js';
 import * as UI from './ui.js';
 import { t, tUnit } from './i18n.js';
 import { dom } from './dom-elements.js';
@@ -21,7 +20,9 @@ export function initMealsUI(refreshUI) {
         if (currentActiveMealId === 'TEMP_RECIPE') {
             const amount = parseFloat(dom.foodAmountInput.value);
             if (!amount || amount <= 0) return;
-            import('./recipes-logic.js').then(m => m.handleIngredientSelection(currentSelectedFoodId, amount));
+            const unitSelector = document.getElementById('food-unit-selector');
+            const unit = unitSelector ? unitSelector.value : undefined;
+            import('./recipes-logic.js').then(m => m.handleIngredientSelection(currentSelectedFoodId, amount, unit));
         } else {
             confirmAddFood(refreshUI);
         }
@@ -53,9 +54,9 @@ export function openAddFoodModal(mealId, refreshCallback) {
     activeAddTab = 'food'; // Default tab
     
     const modalTitle = document.getElementById('modal-title');
-    if (modalTitle) modalTitle.textContent = t('modal_add_food_title', state.language);
+    if (modalTitle) modalTitle.textContent = t('modal_add_food_title');
     
-    dom.confirmAddFoodBtn.textContent = t('confirm', state.language);
+    dom.confirmAddFoodBtn.textContent = t('confirm');
     
     const searchSection = document.getElementById('food-search-section');
     if (searchSection) searchSection.classList.remove('hidden');
@@ -88,10 +89,10 @@ export function openAddFoodModal(mealId, refreshCallback) {
             const amountLabel = document.getElementById('food-amount-label');
             if (val === 'g' || val === 'ml') {
                 dom.foodAmountInput.value = 100;
-                if (amountLabel) amountLabel.textContent = t('amount_label', state.language);
+                if (amountLabel) amountLabel.textContent = t('amount_label');
             } else {
                 dom.foodAmountInput.value = 1;
-                if (amountLabel) amountLabel.textContent = t('amount_label_generic', state.language);
+                if (amountLabel) amountLabel.textContent = t('amount_label_generic');
             }
         };
     }
@@ -101,7 +102,7 @@ export function openAddFoodModal(mealId, refreshCallback) {
     UI.renderFoodResults(dom.foodResults, '', activeAddTab, (food) => selectFoodForMeal(food));
     dom.foodAmountInput.value = 100;
     const amountLabel = document.getElementById('food-amount-label');
-    if (amountLabel) amountLabel.textContent = t('amount_label', state.language);
+    if (amountLabel) amountLabel.textContent = t('amount_label');
 }
 
 export function renderUnitSelector(food) {
@@ -116,7 +117,7 @@ export function renderUnitSelector(food) {
     const defaultUnitCode = food.defaultUnit || (isRecipe ? 'unit' : 'g');
     const defaultOption = document.createElement('option');
     defaultOption.value = defaultUnitCode;
-    defaultOption.textContent = tUnit(defaultUnitCode, state.language, isRecipe);
+    defaultOption.textContent = tUnit(defaultUnitCode, null, isRecipe);
     selector.appendChild(defaultOption);
 
     // Add fixed standard conversions based on base unit
@@ -124,13 +125,13 @@ export function renderUnitSelector(food) {
         ['kg', 'oz', 'lb'].forEach(u => {
             const opt = document.createElement('option');
             opt.value = u;
-            opt.textContent = tUnit(u, state.language);
+            opt.textContent = tUnit(u);
             selector.appendChild(opt);
         });
     } else if (defaultUnitCode === 'ml') {
         const opt = document.createElement('option');
         opt.value = 'l';
-        opt.textContent = tUnit('l', state.language);
+        opt.textContent = tUnit('l');
         selector.appendChild(opt);
     }
 
@@ -153,7 +154,7 @@ export async function selectFoodForMeal(food) {
     dom.defaultConvHint.classList.add('hidden');
 
     // Fetch latest public conversions to ensure the selector is up to date
-    await import('./state.js').then(m => m.fetchFoodConversions(food.id));
+    await fetchFoodConversions(food.id);
     renderUnitSelector(food);
 
     if (isRecipe) {
@@ -184,8 +185,8 @@ export async function selectFoodForMeal(food) {
 
 export function confirmAddFood(refreshCallback) {
     const amount = parseFloat(dom.foodAmountInput.value);
-    if (isNaN(amount) || amount < 0) return alert('Enter a valid amount');
-    if (!currentSelectedFoodId) return alert('Please select a food');
+    if (isNaN(amount) || amount < 0) return alert('Ingresa una cantidad válida');
+    if (!currentSelectedFoodId) return alert('Selecciona un alimento');
     
     const selector = document.getElementById('food-unit-selector');
     const unit = selector ? selector.value : 'g';
@@ -205,21 +206,8 @@ export function confirmAddFood(refreshCallback) {
 
     if (!meal.items) meal.items = [];
     
-    // Create a snapshot of the food data to preserve nutrients even if the food is deleted from library
-    const snapshot = {
-        name: food.name,
-        brand: food.brand || '',
-        protein: food.protein,
-        carbs: food.carbs,
-        fat: food.fat,
-        vitamins: food.vitamins || {},
-        minerals: food.minerals || {},
-        baseAmount: food.baseAmount || (food.defaultUnit === 'g' || food.defaultUnit === 'ml' ? 100 : 1),
-        defaultUnit: food.defaultUnit || 'g',
-        type: food.type || 'standard',
-        conversions: food.conversions || [],
-        items: food.items || [] // Store ingredients if it's a recipe
-    };
+    // Copia de los nutrientes por si el alimento se borra de la lista
+    const snapshot = createFoodSnapshot(food);
 
     meal.items.push({ 
         foodId: currentSelectedFoodId, 
@@ -245,7 +233,8 @@ export function startInlineEdit(event, mealId, itemIdx, refreshCallback) {
         if (!isNaN(newVal) && newVal >= 0) {
             const meals = getCurrentMeals();
             const meal = meals.find(m => m && m.id === mealId);
-            const item = meal.items[itemIdx];
+            const item = meal?.items?.[itemIdx];
+            if (!item) return refreshCallback();
             item.amount = newVal;
             saveState(refreshCallback);
         } else {
@@ -270,18 +259,17 @@ export function startInlineEdit(event, mealId, itemIdx, refreshCallback) {
 export function removeItemFromMeal(mealId, index, refreshCallback) {
     const meals = getCurrentMeals();
     const meal = meals.find(m => m && m.id === mealId);
+    if (!meal || !meal.items) return;
     meal.items.splice(index, 1);
     saveState(refreshCallback);
 }
 
 export async function deleteMeal(mealId, refreshCallback) {
-    if (await confirmAction(t('confirm_delete_meal', state.language))) {
+    if (await confirmAction(t('confirm_delete_meal'))) {
         const meals = getCurrentMeals();
         const updatedMeals = meals.filter(m => m.id !== mealId);
-        import('./state.js').then(m => {
-            m.setCurrentMeals(updatedMeals);
-            saveState(refreshCallback);
-        });
+        setCurrentMeals(updatedMeals);
+        saveState(refreshCallback);
     }
 }
 
@@ -334,28 +322,30 @@ export function showRecipeDetails(mealId, itemIdx) {
     
     const ingredients = food.items || [];
     if (ingredients.length === 0) {
-        dom.recipeDetailsList.innerHTML = `<div style="padding:15px; text-align:center; color:var(--text-light);">${state.language === 'es' ? 'No hay ingredientes registrados.' : 'No ingredients registered.'}</div>`;
+        dom.recipeDetailsList.innerHTML = `<div style="padding:15px; text-align:center; color:var(--text-light);">${'No hay ingredientes registrados.'}</div>`;
     } else {
         ingredients.forEach(ing => {
-            const ingFood = state.foodList.find(f => f.id === ing.foodId) || ing.snapshot;
-            if (!ingFood) return;
+            const resolved = resolveItemFood(ing);
+            if (!resolved) return;
+            const ingFood = resolved.food;
 
             const isSubRecipe = ingFood.type === 'recipe';
-            const baseAmount = ingFood.baseAmount || (ingFood.defaultUnit === 'g' || ingFood.defaultUnit === 'ml' ? 100 : 1);
-            const ratio = isSubRecipe ? (ing.amount || 0) : (ing.amount / baseAmount);
-            
+            const ratio = getItemRatio(ing, ingFood);
+
             const protein = (ingFood.protein || 0) * ratio;
             const carbs = (ingFood.carbs || 0) * ratio;
             const fat = (ingFood.fat || 0) * ratio;
             const kcal = (protein * 4) + (carbs * 4) + (fat * 9);
+            const unitCode = ing.unit || (isSubRecipe ? 'unit' : (ingFood.defaultUnit || 'g'));
+            const unitLabel = unitCode.startsWith('custom:') ? unitCode.split(':').slice(2).join(':') : tUnit(unitCode, null, isSubRecipe);
 
             let micros = [];
             const visibleList = state.visibleMicros || [];
             if (ingFood.vitamins) Object.entries(ingFood.vitamins).forEach(([n, v]) => {
-                if (visibleList.includes(n)) micros.push(`${n}: ${(v * ratio).toFixed(1)}${getNutrientUnit(n)}`);
+                if (visibleList.includes(n)) micros.push(`${escapeHtml(n)}: ${(v * ratio).toFixed(1)}${getNutrientUnit(n)}`);
             });
             if (ingFood.minerals) Object.entries(ingFood.minerals).forEach(([n, v]) => {
-                if (visibleList.includes(n)) micros.push(`${n}: ${(v * ratio).toFixed(1)}${getNutrientUnit(n)}`);
+                if (visibleList.includes(n)) micros.push(`${escapeHtml(n)}: ${(v * ratio).toFixed(1)}${getNutrientUnit(n)}`);
             });
 
             const row = document.createElement('div');
@@ -365,12 +355,12 @@ export function showRecipeDetails(mealId, itemIdx) {
             row.innerHTML = `
                 <div class="item-info">
                     <div class="item-name" style="font-size: 0.85rem; font-weight: 600;">
-                        ${ingFood.name}
-                        ${isSubRecipe ? `<small style="color:var(--secondary); font-size:0.6rem; border:1px solid var(--secondary); padding:0 2px; border-radius:2px; margin-left:4px;">${t('recipe_badge', state.language)}</small>` : ''}
+                        ${escapeHtml(ingFood.name)}
+                        ${isSubRecipe ? `<small style="color:var(--secondary); font-size:0.6rem; border:1px solid var(--secondary); padding:0 2px; border-radius:2px; margin-left:4px;">${t('recipe_badge')}</small>` : ''}
                     </div>
                     <div class="item-meta">
                         <span style="font-size: 0.75rem;">
-                            <strong>${ing.amount}${isSubRecipe ? ' ' + t('portions_unit', state.language) : 'g'}</strong> - 
+                            <strong>${ing.amount} ${escapeHtml(unitLabel)}</strong> - 
                             <span style="color: var(--primary)">${Math.round(kcal)} kcal</span>
                         </span>
                         <div class="item-nutrients-mini" style="font-size: 0.7rem; color: var(--text-light); margin-top: 2px;">

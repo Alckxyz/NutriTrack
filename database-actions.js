@@ -11,13 +11,13 @@ export async function deleteFromDatabase(foodId, refreshLibrary, refreshCallback
     if (!food) return;
     
     if (food.ownerId !== state.user.uid) {
-        return alert(state.language === 'es' ? "No tienes permiso para borrar este alimento." : "You don't have permission to delete this food.");
+        return alert("No tienes permiso para borrar este alimento.");
     }
 
     if (await Utils.confirmAction(
-        t('confirm_delete_food', state.language).replace('{name}', food.name),
-        t('confirm', state.language),
-        { okText: t('delete_btn', state.language), isDanger: true }
+        t('confirm_delete_food').replace('{name}', food.name),
+        t('confirm'),
+        { okText: t('delete_btn'), isDanger: true }
     )) {
         try {
             const foodDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', foodId);
@@ -132,14 +132,14 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
         }
         
         const successKey = editId ? 'edit_success_msg' : 'paste_success_msg';
-        Utils.showToast("✅ " + t(successKey, state.language));
+        Utils.showToast("✅ " + t(successKey));
         
         if (refreshCallback) refreshCallback();
         if (refreshLibrary) refreshLibrary();
         Nutrients.updateNutrientSuggestions();
     } catch (e) {
         console.error("Submission failed", e);
-        Utils.showToast("❌ " + t('paste_error_msg', state.language));
+        Utils.showToast("❌ " + t('paste_error_msg'));
     } finally {
         btn.disabled = false;
         btn.style.opacity = '1';

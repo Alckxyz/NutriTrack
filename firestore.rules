@@ -1,0 +1,99 @@
+rules_version = '2';
+
+// Reglas de Firestore de NutriTrack.
+// Este archivo es solo una copia de referencia: para que se apliquen hay que
+// pegarlas en Firebase Console > Firestore Database > Reglas > Publicar.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    // =========================
+    // Alimentos públicos
+    // =========================
+    match /foodList/{foodId} {
+      allow read: if true;
+
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+
+      // Solo el dueño, y no puede pasarle el alimento a otra persona
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == request.auth.uid;
+
+      allow delete: if signedIn()
+        && resource.data.ownerId == request.auth.uid;
+
+      match /conversions/{conversionId} {
+        allow read: if true;
+
+        allow create: if signedIn()
+          && request.resource.data.ownerId == request.auth.uid;
+
+        allow update: if signedIn()
+          && resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == request.auth.uid;
+
+        allow delete: if signedIn()
+          && resource.data.ownerId == request.auth.uid;
+      }
+    }
+
+    // =========================
+    // Datos por usuario
+    // =========================
+    match /users/{userId} {
+      // Planes, objetivos (peso, edad, sexo) y entrenamiento en curso: solo el dueño
+      allow read, write: if isOwner(userId);
+
+      match /weightEntries/{entryId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Alimentos del usuario: los ven todos, solo el dueño los edita
+      match /foods/{foodId} {
+        allow read: if true;
+        allow write: if isOwner(userId);
+      }
+
+      // Conversiones privadas antiguas (la app ya solo las borra)
+      match /foodConversions/{foodId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /routines/{routineId} {
+        allow read, write: if isOwner(userId);
+
+        match /exercises/{exerciseId} {
+          allow read, write: if isOwner(userId);
+        }
+      }
+
+      match /workoutLogs/{logId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // =========================
+    // Consultas "collectionGroup" que usa la app
+    // =========================
+    // Lista compartida de alimentos de todos los usuarios
+    match /{path=**}/foods/{foodId} {
+      allow read: if true;
+    }
+
+    // Conversiones compartidas (tazas, unidades...). Sin esta regla la app
+    // no puede leerlas todas de una vez y da "permission-denied".
+    match /{path=**}/conversions/{conversionId} {
+      allow read: if true;
+    }
+  }
+}

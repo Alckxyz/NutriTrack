@@ -1,6 +1,6 @@
-import { state, saveState, calculateCalories } from './state.js';
+import { state, createFoodSnapshot, getItemRatio, resolveItemFood } from './state.js';
 import * as Utils from './utils.js';
-import { t } from './i18n.js';
+import { t, tUnit } from './i18n.js';
 import * as UI from './ui.js';
 import { dom } from './dom-elements.js';
 import { openAddFoodModal, setCurrentActiveMealId } from './meals-logic.js';
@@ -47,28 +47,15 @@ export function openRecipeEditorWithFood(foodId) {
     const totalWeightIn = document.getElementById('recipe-total-weight-input');
     if (totalWeightIn) totalWeightIn.value = food.baseAmount || 100;
 
-    const snapshot = {
-        name: food.name,
-        brand: food.brand || '',
-        protein: food.protein,
-        carbs: food.carbs,
-        fat: food.fat,
-        vitamins: food.vitamins || {},
-        minerals: food.minerals || {},
-        baseAmount: food.baseAmount || (food.defaultUnit === 'g' || food.defaultUnit === 'ml' ? 100 : 1),
-        defaultUnit: food.defaultUnit || 'g',
-        type: food.type || 'standard',
-        conversions: food.conversions || []
-    };
-
     tempRecipeItems = [{
         foodId: food.id,
         amount: food.baseAmount || (food.defaultUnit === 'g' || food.defaultUnit === 'ml' ? 100 : 1),
-        snapshot: snapshot
+        unit: food.defaultUnit || 'g',
+        snapshot: createFoodSnapshot(food)
     }];
 
     const titleEl = document.getElementById('recipe-editor-title');
-    if (titleEl) titleEl.textContent = t('recipe_editor_title', state.language) + ` (Basado en ${food.name})`;
+    if (titleEl) titleEl.textContent = t('recipe_editor_title') + ` (Basado en ${food.name})`;
 
     renderRecipeEditorItems();
     dom.recipeEditorModal.style.display = 'block';
@@ -88,7 +75,7 @@ export function openRecipeEditor(recipeId = null) {
             // Load existing ingredients into temp state
             tempRecipeItems = JSON.parse(JSON.stringify(recipe.items || []));
             const titleEl = document.getElementById('recipe-editor-title');
-            if (titleEl) titleEl.textContent = t('recipe_editor_title', state.language) + ' (Edit)';
+            if (titleEl) titleEl.textContent = t('recipe_editor_title') + ' (Editar)';
         }
     } else {
         dom.recipeNameInput.value = '';
@@ -97,7 +84,7 @@ export function openRecipeEditor(recipeId = null) {
         if (totalWeightIn) totalWeightIn.value = '';
         tempRecipeItems = [];
         const titleEl = document.getElementById('recipe-editor-title');
-        if (titleEl) titleEl.textContent = t('recipe_editor_title', state.language);
+        if (titleEl) titleEl.textContent = t('recipe_editor_title');
     }
 
     renderRecipeEditorItems();
@@ -107,23 +94,19 @@ export function openRecipeEditor(recipeId = null) {
 export function renderRecipeEditorItems() {
     dom.recipeIngredientsList.innerHTML = '';
     tempRecipeItems.forEach((item, idx) => {
-        let food = state.foodList.find(f => f.id === item.foodId);
-        let isDeleted = false;
-        if (!food) {
-            if (item.snapshot) {
-                food = item.snapshot;
-                isDeleted = true;
-            } else {
-                return;
-            }
-        }
+        const resolved = resolveItemFood(item);
+        if (!resolved) return;
+        const { food, isDeleted } = resolved;
+        const isSubRecipe = food.type === 'recipe';
+        const unitCode = item.unit || (isSubRecipe ? 'unit' : (food.defaultUnit || 'g'));
+        const unitLabel = unitCode.startsWith('custom:') ? unitCode.split(':').slice(2).join(':') : tUnit(unitCode, null, isSubRecipe);
         const div = document.createElement('div');
         div.className = 'meal-item';
         div.innerHTML = `
             <div class="item-info">
-                <div class="item-name">${isDeleted ? `<span style="color:var(--delete-btn-bg); font-weight:bold;">[${t('deleted_badge', state.language)}]</span> ` : ''}${food.name}</div>
+                <div class="item-name">${isDeleted ? `<span style="color:var(--delete-btn-bg); font-weight:bold;">[${t('deleted_badge')}]</span> ` : ''}${Utils.escapeHtml(food.name)}</div>
                 <div class="item-meta">
-                    <span><span class="editable-amount-recipe" data-index="${idx}">${item.amount}</span>g</span>
+                    <span><span class="editable-amount-recipe" data-index="${idx}">${item.amount}</span> ${Utils.escapeHtml(unitLabel)}</span>
                 </div>
             </div>
             <div class="item-actions">
@@ -154,24 +137,22 @@ export function renderRecipeEditorItems() {
 }
 
 export function updateRecipePreview() {
-    const totals = { protein: 0, carbs: 0, fat: 0, weight: 0 };
+    const totals = { protein: 0, carbs: 0, fat: 0, fiber: 0 };
     const portions = parseFloat(dom.recipePortionsInput.value) || 1;
     const totalWeightIn = document.getElementById('recipe-total-weight-input');
     const totalWeight = totalWeightIn ? (parseFloat(totalWeightIn.value) || 0) : 0;
 
     tempRecipeItems.forEach(item => {
         if (!item) return;
-        let food = state.foodList.find(f => f && f.id === item.foodId);
-        if (!food) {
-            if (item.snapshot) food = item.snapshot;
-            else return;
-        }
-        const isRecipe = food.type === 'recipe';
-        const ratio = isRecipe ? (item.amount || 0) : ((item.amount || 0) / 100);
+        const resolved = resolveItemFood(item);
+        if (!resolved) return;
+        const food = resolved.food;
+        // Antes se dividía siempre entre 100 e ignoraba la unidad elegida
+        const ratio = getItemRatio(item, food);
         totals.protein += (food.protein || 0) * ratio;
         totals.carbs += (food.carbs || 0) * ratio;
         totals.fat += (food.fat || 0) * ratio;
-        totals.weight += isRecipe ? 0 : item.amount;
+        totals.fiber += (food.fiber || 0) * ratio;
     });
 
     if (totals.protein > 0 || totals.carbs > 0 || totals.fat > 0) {
@@ -182,7 +163,7 @@ export function updateRecipePreview() {
 
         let html = `
             <div style="margin-bottom: 8px; border-bottom: 1px solid #444; padding-bottom: 4px;">
-                <span class="nutrient-badge kcal">${Math.round(kcalPortion)} kcal / ${t('portions_unit', state.language)}</span>
+                <span class="nutrient-badge kcal">${Math.round(kcalPortion)} kcal / ${t('portions_unit')}</span>
                 <span class="nutrient-badge">P: ${pPortion.toFixed(1)}g</span>
                 <span class="nutrient-badge">C: ${cPortion.toFixed(1)}g</span>
                 <span class="nutrient-badge">G: ${fPortion.toFixed(1)}g</span>
@@ -209,21 +190,21 @@ export function updateRecipePreview() {
 
         dom.recipeSummaryPreview.innerHTML = html;
     } else {
-        dom.recipeSummaryPreview.innerHTML = '<span style="color:var(--text-light); font-size:0.8rem">Add ingredients to see nutritional info</span>';
+        dom.recipeSummaryPreview.innerHTML = '<span style="color:var(--text-light); font-size:0.8rem">Añade ingredientes para ver la información nutricional</span>';
     }
 }
 
 export async function deleteRecipe(recipeId, refreshCallback) {
-    if (!state.user) return alert("Please login.");
+    if (!state.user) return alert("Inicia sesión para continuar.");
     const recipe = state.foodList.find(f => f.id === recipeId);
     if (!recipe) return;
 
     // Ownership check
     if (recipe.ownerId !== state.user.uid) {
-        return alert(state.language === 'es' ? "No tienes permiso para borrar esta receta." : "No permission to delete this recipe.");
+        return alert("No tienes permiso para borrar esta receta.");
     }
 
-    if (await Utils.confirmAction(state.language === 'es' ? '¿Borrar esta receta?' : 'Delete this recipe?')) {
+    if (await Utils.confirmAction('¿Borrar esta receta?')) {
         try {
             const recipeDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', recipeId);
             await FB.deleteDoc(recipeDocRef);
@@ -244,11 +225,11 @@ export async function updateRecipe(recipeId, recipeData, refreshCallback) {
     try {
         const docRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', recipeId);
         await FB.updateDoc(docRef, recipeData);
-        Utils.showToast("✅ " + (state.language === 'es' ? "Receta guardada" : "Recipe saved"));
+        Utils.showToast("✅ " + ("Receta guardada"));
         if (refreshCallback) refreshCallback();
     } catch (e) {
         console.error("Update recipe failed", e);
-        Utils.showToast("❌ " + t('recipe_error_msg', state.language));
+        Utils.showToast("❌ " + t('recipe_error_msg'));
     }
 }
 
@@ -258,27 +239,27 @@ export async function saveRecipe(refreshCallback) {
     const totalWeightIn = document.getElementById('recipe-total-weight-input');
     const totalWeight = totalWeightIn ? (parseFloat(totalWeightIn.value) || 0) : 0;
 
-    if (!name) return alert('Please enter a recipe name');
-    if (tempRecipeItems.length === 0) return alert('Add at least one ingredient');
+    // Comprobar sesión ANTES de usar state.user.uid (antes fallaba y dejaba el botón bloqueado)
+    if (!state.user) return alert("Inicia sesión para guardar recetas.");
+    if (!name) return alert('Escribe un nombre para la receta');
+    if (tempRecipeItems.length === 0) return alert('Añade al menos un ingrediente');
 
     const btn = dom.saveRecipeBtn;
     btn.disabled = true;
     btn.style.opacity = '0.7';
 
-    const totals = { protein: 0, carbs: 0, fat: 0, weight: 0, vitamins: {}, minerals: {} };
+    const totals = { protein: 0, carbs: 0, fat: 0, fiber: 0, vitamins: {}, minerals: {} };
     tempRecipeItems.forEach(item => {
         if (!item) return;
-        let food = state.foodList.find(f => f && f.id === item.foodId);
-        if (!food) {
-            if (item.snapshot) food = item.snapshot;
-            else return;
-        }
-        const isRecipe = food.type === 'recipe';
-        const ratio = isRecipe ? (item.amount || 0) : ((item.amount || 0) / 100);
+        const resolved = resolveItemFood(item);
+        if (!resolved) return;
+        const food = resolved.food;
+        // Antes se dividía siempre entre 100 e ignoraba la unidad elegida
+        const ratio = getItemRatio(item, food);
         totals.protein += (food.protein || 0) * ratio;
         totals.carbs += (food.carbs || 0) * ratio;
         totals.fat += (food.fat || 0) * ratio;
-        totals.weight += isRecipe ? 0 : item.amount;
+        totals.fiber += (food.fiber || 0) * ratio;
         if (food.vitamins) Object.entries(food.vitamins).forEach(([n, v]) => totals.vitamins[n] = (totals.vitamins[n] || 0) + (v * ratio));
         if (food.minerals) Object.entries(food.minerals).forEach(([n, v]) => totals.minerals[n] = (totals.minerals[n] || 0) + (v * ratio));
     });
@@ -292,6 +273,7 @@ export async function saveRecipe(refreshCallback) {
         protein: totals.protein / portions,
         carbs: totals.carbs / portions,
         fat: totals.fat / portions,
+        fiber: totals.fiber / portions,
         vitamins: {},
         minerals: {},
         ownerId: state.user.uid,
@@ -300,8 +282,6 @@ export async function saveRecipe(refreshCallback) {
     };
     Object.entries(totals.vitamins).forEach(([n, v]) => recipeData.vitamins[n] = v / portions);
     Object.entries(totals.minerals).forEach(([n, v]) => recipeData.minerals[n] = v / portions);
-
-    if (!state.user) return alert("Login to save.");
 
     try {
         // Immediate UI feedback: close modal early
@@ -312,14 +292,14 @@ export async function saveRecipe(refreshCallback) {
         } else {
             const colRef = FB.collection(FB.db, 'users', state.user.uid, 'foods');
             await FB.addDoc(colRef, { ...recipeData, created_at: Date.now() });
-            Utils.showToast("✅ " + t('recipe_success_msg', state.language));
+            Utils.showToast("✅ " + t('recipe_success_msg'));
         }
         
         if (refreshCallback) refreshCallback();
         if (dom.recipeLibraryModal.style.display === 'block') refreshRecipeLibrary();
     } catch (e) {
         console.error("Save recipe failed", e);
-        Utils.showToast("❌ " + t('recipe_error_msg', state.language));
+        Utils.showToast("❌ " + t('recipe_error_msg'));
     } finally {
         btn.disabled = false;
         btn.style.opacity = '1';
@@ -331,23 +311,15 @@ export function addIngredientToRecipeContext() {
     openAddFoodModal('TEMP_RECIPE');
 }
 
-export function handleIngredientSelection(foodId, amount) {
+export function handleIngredientSelection(foodId, amount, unit) {
     const food = state.foodList.find(f => f.id === foodId);
     if (food) {
-        const snapshot = {
-            name: food.name,
-            brand: food.brand || '',
-            protein: food.protein,
-            carbs: food.carbs,
-            fat: food.fat,
-            vitamins: food.vitamins || {},
-            minerals: food.minerals || {},
-            baseAmount: food.baseAmount || (food.defaultUnit === 'g' || food.defaultUnit === 'ml' ? 100 : 1),
-            defaultUnit: food.defaultUnit || 'g',
-            type: food.type || 'standard',
-            conversions: food.conversions || []
-        };
-        tempRecipeItems.push({ foodId, amount, snapshot });
+        tempRecipeItems.push({
+            foodId,
+            amount,
+            unit: unit || (food.type === 'recipe' ? 'unit' : (food.defaultUnit || 'g')),
+            snapshot: createFoodSnapshot(food)
+        });
     }
     dom.foodModal.style.display = 'none';
     renderRecipeEditorItems();

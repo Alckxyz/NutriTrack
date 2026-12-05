@@ -1,13 +1,10 @@
 import { modalsHtml } from './modals-html.js';
-import { state, saveState, getCurrentMeals, setCurrentMeals, loadUserData, loadDailyPlanForDate } from './state.js';
-import * as Utils from './utils.js';
+import { state, initSharedFoodSync } from './state.js';
 import * as UI from './ui.js';
-import * as FB from './firebase-config.js';
 import { dom } from './dom-elements.js';
 import * as MealsLogic from './meals-logic.js';
 import * as RecipesLogic from './recipes-logic.js';
 import * as DatabaseLogic from './database-logic.js';
-import * as GoalsLogic from './goals-logic.js';
 import * as WeightLogic from './weight-logic.js';
 import { t, updateUILanguage } from './i18n.js';
 import * as Nutrients from './nutrient-utils.js';
@@ -46,7 +43,6 @@ function initModalScrollLock() {
 // UI Options object for renderAll to pass callbacks
 const uiOptions = {
     onAddFood: (mealId) => MealsLogic.openAddFoodModal(mealId, refreshUI),
-    onRenameMeal: (mealId) => MealsLogic.renameMeal(mealId, refreshUI),
     onCopyMeal: (mealId) => MealsLogic.copyMeal(mealId, refreshUI),
     onPasteMeal: (mealId) => MealsLogic.pasteMeal(mealId, refreshUI),
     onDeleteMeal: (mealId) => MealsLogic.deleteMeal(mealId, refreshUI),
@@ -56,18 +52,14 @@ const uiOptions = {
 };
 
 const refreshUI = () => {
-    updateUILanguage('es');
-    
+    updateUILanguage();
+
     if (dom.modeSelector) dom.modeSelector.value = state.mode;
 
     SettingsLogic.updateDayName();
     SettingsLogic.updateModeVisibility();
     
-    if (state.mode === 'daily') {
-        dom.plannerTitle.textContent = t('daily_title', state.language);
-    } else {
-        dom.plannerTitle.textContent = t('standard_title', state.language);
-    }
+    dom.plannerTitle.textContent = t(state.mode === 'daily' ? 'daily_title' : 'standard_title');
 
     UI.renderAll(uiOptions);
     AuthLogic.updateAuthUI();
@@ -88,12 +80,6 @@ const refreshUI = () => {
     ExerciseUI.renderRoutines();
 };
 
-// --- Tombstone comments for refactored functions ---
-// removed function updateAuthUI() {} -> Moved to auth-logic.js
-// removed function updateModeVisibility() {} -> Moved to settings-logic.js
-// removed function updateDayName() {} -> Moved to settings-logic.js
-// removed function shiftDate() {} -> Moved to settings-logic.js
-
 // --- Global Event Bindings ---
 
 function setupGlobalUI() {
@@ -112,7 +98,7 @@ function setupGlobalUI() {
     dom.logoutBtn.onclick = (e) => {
         e.stopPropagation();
         if (logoutDropdown) logoutDropdown.classList.add('hidden');
-        AuthLogic.logout(refreshUI);
+        AuthLogic.logout();
     };
 
     const navCalBtn = document.getElementById('nav-calories-btn');
@@ -163,9 +149,7 @@ function setupGlobalUI() {
 
     window.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
-            [dom.foodModal, dom.dbModal, dom.libraryModal, dom.pasteModal, dom.recipeLibraryModal, dom.recipeEditorModal, dom.recipeDetailsModal, dom.settingsModal, dom.wizardModal, dom.weightModal].forEach(m => {
-                if(m) m.style.display = 'none';
-            });
+            document.querySelectorAll('.modal').forEach(m => { m.style.display = 'none'; });
         }
     });
 
@@ -192,5 +176,4 @@ setupGlobalUI();
 
 refreshUI();
 Nutrients.updateNutrientSuggestions();
-import { initSharedFoodSync } from './state.js';
 initSharedFoodSync(refreshUI);

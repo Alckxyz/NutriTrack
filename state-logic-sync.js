@@ -1,6 +1,5 @@
 import { state } from './state-base.js';
 import * as FB from './firebase-config.js';
-import { defaultFoods } from './food-data.js';
 import * as Utils from './utils.js';
 
 export const _rawFoods = {
@@ -31,7 +30,6 @@ export const updateMergedFoodList = () => {
         }
     };
 
-    defaultFoods.forEach(f => processFood({ ...f, source: 'default' }));
     _rawFoods.global.forEach(f => processFood(f));
     _rawFoods.users.forEach(f => processFood(f));
     _rawFoods.personal.forEach(f => processFood(f));

@@ -1,6 +1,6 @@
 import { dom } from './dom-elements.js';
-import { state, saveState, loadDailyPlanForDate } from './state.js';
-import { t, updateUILanguage } from './i18n.js';
+import { state, saveState } from './state.js';
+import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import * as GoalsLogic from './goals-logic.js';
 import * as FB from './firebase-config.js';
@@ -18,7 +18,7 @@ export function initSettingsUI(refreshUI) {
         if (newName) {
             state.displayName = newName;
             await saveState(refreshUI);
-            Utils.showToast("✅ " + t('profile_updated', state.language));
+            Utils.showToast("✅ " + t('profile_updated'));
         }
     };
 
@@ -27,13 +27,11 @@ export function initSettingsUI(refreshUI) {
         saveState(refreshUI);
     };
 
-    dom.planDatePicker.onchange = async (e) => {
+    dom.planDatePicker.value = state.currentDate;
+    dom.planDatePicker.onchange = (e) => {
+        if (!e.target.value) return;
         state.currentDate = e.target.value;
-        if (state.user) {
-            await loadDailyPlanForDate(state.currentDate, refreshUI);
-        } else {
-            refreshUI();
-        }
+        refreshUI();
     };
 
     dom.prevDayBtn.onclick = () => shiftDate(-1, refreshUI);
@@ -47,7 +45,7 @@ function setupImportExport(refreshUI) {
 
     dom.exportDbBtn.onclick = () => {
         if (!state.user) {
-            alert(state.language === 'es' ? "Inicia sesión para exportar tus alimentos." : "Login to export your foods.");
+            alert("Inicia sesión para exportar tus alimentos.");
             return;
         }
         const userFoods = state.foodList.filter(f => f.ownerId === state.user.uid);
@@ -56,9 +54,11 @@ function setupImportExport(refreshUI) {
 
     dom.exportPlanBtn.onclick = () => {
         if (state.mode === 'daily') {
-            Utils.downloadJSON({ language: state.language, dailyPlans: state.dailyPlans }, 'nutritrack-daily-plans.json');
+            Utils.downloadJSON({ dailyPlans: state.dailyPlans }, 'nutritrack-daily-plans.json');
         } else {
-            Utils.downloadJSON({ language: state.language, meals: state.meals }, 'nutritrack-standard-plan.json');
+            // Antes exportaba "state.meals", un campo antiguo que ya no se usa (salía vacío)
+            const plan = state.standardPlans.find(p => p.id === state.currentStandardPlanId) || state.standardPlans[0];
+            Utils.downloadJSON({ planName: plan?.name || 'Plan', meals: plan?.meals || [] }, 'nutritrack-standard-plan.json');
         }
     };
 
@@ -76,23 +76,27 @@ function setupImportExport(refreshUI) {
                 const data = JSON.parse(text);
 
                 if (currentImportMode === 'plan-auto') {
-                    if (Array.isArray(data)) {
-                        if (data.length > 0 && 'items' in data[0]) {
-                            state.meals = data;
-                            state.mode = 'standard';
-                        }
-                    } else if (data.dailyPlans) {
-                        state.dailyPlans = data.dailyPlans;
+                    // Un plan estándar importado se añade como plan nuevo (antes se
+                    // guardaba en un campo antiguo y no aparecía en pantalla)
+                    const importedMeals = Array.isArray(data) ? data : data.meals;
+                    if (data.dailyPlans) {
+                        state.dailyPlans = { ...state.dailyPlans, ...data.dailyPlans };
                         state.mode = 'daily';
-                        if (data.language) state.language = data.language;
-                    } else if (data.meals) {
-                        state.meals = data.meals;
+                    } else if (Array.isArray(importedMeals) && importedMeals.length > 0 && 'items' in importedMeals[0]) {
+                        const newId = 'p_' + Date.now();
+                        state.standardPlans.push({
+                            id: newId,
+                            name: data.planName ? `${data.planName} (importado)` : 'Plan importado',
+                            meals: importedMeals
+                        });
+                        state.currentStandardPlanId = newId;
                         state.mode = 'standard';
-                        if (data.language) state.language = data.language;
+                    } else {
+                        throw new Error('Formato de plan no reconocido');
                     }
                 } else if (currentImportMode === 'food-list') {
                     if (!state.user) {
-                        alert("Please login to import foods.");
+                        alert("Inicia sesión para importar alimentos.");
                         return;
                     }
                     const list = Array.isArray(data) ? data : (data.foodList || []);
@@ -134,6 +138,9 @@ function setupImportExport(refreshUI) {
         if (successCount > 0) {
             dom.settingsModal.style.display = 'none';
             saveState(refreshUI);
+            Utils.showToast("✅ Importación completada");
+        } else {
+            Utils.showToast("❌ No se pudo importar el archivo");
         }
         dom.fileInput.value = '';
     };
@@ -142,7 +149,7 @@ function setupImportExport(refreshUI) {
 export function shiftDate(days, refreshUI) {
     const current = new Date(state.currentDate + 'T12:00:00');
     current.setDate(current.getDate() + days);
-    state.currentDate = current.toISOString().split('T')[0];
+    state.currentDate = Utils.toLocalDateString(current);
     dom.planDatePicker.value = state.currentDate;
     refreshUI();
 }
@@ -201,7 +208,7 @@ function renderStandardPlansList() {
         item.className = 'library-item';
         item.innerHTML = `
             <div style="flex: 1;">
-                <input type="text" class="plan-name-input" value="${plan.name}" style="background: transparent; border: none; color: white; width: 100%;">
+                <input type="text" class="plan-name-input" value="${Utils.escapeHtml(plan.name)}" style="background: transparent; border: none; color: white; width: 100%;">
             </div>
             <div class="library-item-actions">
                 <button class="delete-btn" style="padding: 4px 8px;">×</button>
@@ -285,7 +292,7 @@ function renderVisibleMicrosSettings(refreshUI) {
         
         const groupHeader = document.createElement('div');
         groupHeader.style.cssText = 'width: 100%; font-size: 0.7rem; font-weight: bold; color: var(--secondary); margin-top: 8px; margin-bottom: 4px; text-transform: uppercase; border-bottom: 1px solid #444; padding-bottom: 2px;';
-        groupHeader.textContent = t(titleKey, state.language);
+        groupHeader.textContent = t(titleKey);
         container.appendChild(groupHeader);
 
         const itemsContainer = document.createElement('div');
@@ -297,8 +304,8 @@ function renderVisibleMicrosSettings(refreshUI) {
             
             const isChecked = state.visibleMicros.includes(micro);
             label.innerHTML = `
-                <input type="checkbox" value="${micro}" ${isChecked ? 'checked' : ''}>
-                ${micro}
+                <input type="checkbox" value="${Utils.escapeHtml(micro)}" ${isChecked ? 'checked' : ''}>
+                ${Utils.escapeHtml(micro)}
             `;
 
             const checkbox = label.querySelector('input');
@@ -323,7 +330,7 @@ export function updateDayName() {
     if (state.mode === 'daily') {
         const date = new Date(state.currentDate + 'T12:00:00');
         const options = { weekday: 'long' };
-        const dayName = date.toLocaleDateString(state.language === 'es' ? 'es-ES' : 'en-US', options);
+        const dayName = date.toLocaleDateString('es-ES', options);
         dom.dayNameDisplay.textContent = dayName;
     } else {
         dom.dayNameDisplay.textContent = '';

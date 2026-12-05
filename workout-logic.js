@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { state, persistActiveWorkout } from './state.js';
 import * as FB from './firebase-config.js';
 import { t } from './i18n.js';
 import * as Utils from './utils.js';
@@ -11,9 +11,10 @@ export function initWorkoutLogic(refreshUI) {
     const closeBtn = document.querySelector('#workout-session-modal .close-btn');
 
     if (cancelBtn) {
-        cancelBtn.onclick = () => {
-            if (confirm("¿Descartar entrenamiento por completo? Se perderá el progreso de esta sesión.")) {
+        cancelBtn.onclick = async () => {
+            if (await Utils.confirmAction("¿Descartar entrenamiento por completo? Se perderá el progreso de esta sesión.", "Descartar", { okText: "Descartar", isDanger: true })) {
                 state.activeWorkout = null;
+                persistActiveWorkout();
                 document.getElementById('workout-session-modal').style.display = 'none';
                 if (refreshUI) refreshUI();
             }
@@ -29,18 +30,19 @@ export function initWorkoutLogic(refreshUI) {
     if (finishBtn) {
         finishBtn.onclick = async () => {
             if (!state.user || !state.user.uid) {
-                alert(state.language === 'es' ? "Espera a que cargue la sesión o inicia sesión para guardar." : "Please wait for session to load or log in to save.");
+                alert("Espera a que cargue la sesión o inicia sesión para guardar.");
                 return;
             }
 
             if (await Utils.confirmAction(
-                t('save_workout_confirm', state.language), 
-                t('confirm', state.language),
-                { okText: t('save_workout_confirm_btn', state.language), isDanger: false }
+                t('save_workout_confirm'), 
+                t('confirm'),
+                { okText: t('save_workout_confirm_btn'), isDanger: false }
             )) {
                 const success = await saveWorkout();
                 if (success !== false) {
                     state.activeWorkout = null;
+                    persistActiveWorkout();
                     document.getElementById('workout-session-modal').style.display = 'none';
                     if (refreshUI) refreshUI();
                 }
@@ -51,9 +53,6 @@ export function initWorkoutLogic(refreshUI) {
     // Set Editor Popup logic
     const saveSetBtn = document.getElementById('set-log-save-btn');
     const cancelSetBtn = document.getElementById('set-log-cancel-btn');
-    const weightIn = document.getElementById('set-log-weight');
-    const repsIn = document.getElementById('set-log-reps');
-
     saveSetBtn.onclick = () => saveCurrentSet(refreshUI);
     cancelSetBtn.onclick = () => document.getElementById('set-log-popup').style.display = 'none';
 
@@ -90,6 +89,8 @@ export function startWorkout(routineId, refreshUI) {
             loadMode: ex.loadMode || 'external_total',
             loadMultiplier: ex.loadMultiplier || 1,
             weightUnit: ex.weightUnit || 'kg',
+            weightPerPlate: ex.weightPerPlate || null,
+            trackingMode: ex.trackingMode || 'reps',
             bodyweightKg: state.weightEntries[0]?.weightKg || 70,
             sets: [],
             notes: '',
@@ -101,8 +102,9 @@ export function startWorkout(routineId, refreshUI) {
         }))
     };
 
+    persistActiveWorkout();
     if (refreshUI) refreshUI();
-    Utils.showToast("🚀 " + t('workout_in_progress', state.language));
+    Utils.showToast("🚀 " + t('workout_in_progress'));
 }
 
 let _pendingSetInfo = null;
@@ -159,6 +161,7 @@ async function saveCurrentSet(refreshUI) {
     const existingIdx = currentExSession.sets.findIndex(s => s.setIndex === setIndex);
     if (existingIdx !== -1) currentExSession.sets[existingIdx] = setRecord;
     else currentExSession.sets.push(setRecord);
+    persistActiveWorkout();
 
     // --- Real-time Base Weight & Reps Update ---
     // If the weight or reps used in the majority of completed sets differ from original base,
@@ -216,27 +219,31 @@ async function saveCurrentSet(refreshUI) {
     // Call background update
     import('./exercise-logic.js').then(m => m.updateExercise(routineId, exerciseId, { doneSeries: done }));
 
-    // 3. Start Timer
     const isLastSetOfEx = setIndex === currentExSession.targetSets - 1;
-    const timerSeconds = isLastSetOfEx ? currentExSession.restBetweenExercises : currentExSession.restBetweenSets;
-    import('./exercise-timer.js').then(m => m.startTimer(timerSeconds, isLastSetOfEx ? 'exercises' : 'sets'));
+    const isLastEx = exIndex === state.activeWorkout.exercises.length - 1;
 
-    // 4. Hide popup
+    // 3. Ocultar el popup
     document.getElementById('set-log-popup').style.display = 'none';
 
-    // 5. Check advancement
-    const isLastEx = exIndex === state.activeWorkout.exercises.length - 1;
-    
+    // 4. Descanso (no hace falta tras la última serie del entrenamiento)
+    if (!(isLastEx && isLastSetOfEx)) {
+        const timerSeconds = isLastSetOfEx ? currentExSession.restBetweenExercises : currentExSession.restBetweenSets;
+        import('./exercise-timer.js').then(m => m.startTimer(timerSeconds, isLastSetOfEx ? 'exercises' : 'sets'));
+    }
+
+    // 5. Avanzar
     if (isLastEx && isLastSetOfEx) {
-        // Workout Finished!
+        // ¡Entrenamiento terminado!
         if (await Utils.confirmAction(
-            t('save_workout_confirm', state.language), 
-            t('confirm', state.language),
-            { okText: t('save_workout_confirm_btn', state.language), isDanger: false }
+            t('save_workout_confirm'),
+            t('confirm'),
+            { okText: t('save_workout_confirm_btn'), isDanger: false }
         )) {
-            await saveWorkout();
-            state.activeWorkout = null;
+            // Solo se descarta la sesión si se guardó bien (antes se perdía si fallaba)
+            const success = await saveWorkout();
+            if (success) state.activeWorkout = null;
         }
+        persistActiveWorkout();
     } else {
         // Advance state
         if (!isLastSetOfEx) {
@@ -245,33 +252,11 @@ async function saveCurrentSet(refreshUI) {
             state.activeWorkout.currentExerciseIndex++;
             state.activeWorkout.currentSetIndex = 0;
         }
+        persistActiveWorkout();
     }
 
     _pendingSetInfo = null;
     if (refreshUI) refreshUI();
 }
-
-export function toggleSetInWorkout(exerciseId, setIndex, weight, reps, isDone) {
-    if (!state.activeWorkout) return;
-    const ex = state.activeWorkout.exercises.find(e => e.exerciseId === exerciseId);
-    if (!ex) return;
-
-    if (isDone) {
-        // Add or update set. Using setIndex to track which dot it corresponds to
-        const existingIdx = ex.sets.findIndex(s => s.setIndex === setIndex);
-        if (existingIdx === -1) {
-            ex.sets.push({ weightKg: weight, reps: reps, setIndex });
-        } else {
-            ex.sets[existingIdx] = { weightKg: weight, reps: reps, setIndex };
-        }
-    } else {
-        // Remove set
-        ex.sets = ex.sets.filter(s => s.setIndex !== setIndex);
-    }
-}
-
-// removed function openFinishWorkoutModal() {} -> Moved to workout-ui-session.js
-// removed function renderWorkoutSession() {} -> Moved to workout-ui-session.js
-// removed function saveWorkout() {} -> Moved to workout-db.js
 
 export { openFinishWorkoutModal };

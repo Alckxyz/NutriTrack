@@ -108,26 +108,6 @@ export function showToast(message) {
     }, 2000);
 }
 
-// removed function getDynamicNutrientsFromContainer() {}
-// removed object translations {}
-// removed function updateNutrientSuggestions() {}
-// removed function t() {}
-// removed function updateUILanguage() {}
-// removed function addNutrientRowToContainer() {}
-
-export const UNIT_TYPES = {
-    G: 'g',
-    ML: 'ml',
-    KG: 'kg',
-    LB: 'lb',
-    OZ: 'oz',
-    L: 'l',
-    CUP: 'cup',
-    TBSP: 'tbsp',
-    TSP: 'tsp',
-    UNIT: 'unit'
-};
-
 export const CONVERSION_FACTORS = {
     kg: 1000,
     lb: 453.592,
@@ -135,20 +115,32 @@ export const CONVERSION_FACTORS = {
     l: 1000
 };
 
-// Helper to calculate amount in base unit (g or ml)
-export function convertToBaseAmount(amount, unit) {
-    if (CONVERSION_FACTORS[unit]) {
-        return amount * CONVERSION_FACTORS[unit];
-    }
-    return amount;
+/**
+ * Escapa texto antes de insertarlo con innerHTML.
+ * Los alimentos de otros usuarios se muestran a todos, así que sus nombres
+ * no deben poder inyectar HTML ni scripts.
+ */
+export function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 /**
- * Custom confirmation modal that replaces native window.confirm()
- * @param {string} message 
- * @param {string} title 
- * @returns {Promise<boolean>}
+ * Devuelve la fecha LOCAL en formato YYYY-MM-DD.
+ * (toISOString() usa UTC y en Bolivia cambia de día a las 20:00.)
  */
+export function toLocalDateString(date = new Date()) {
+    const d = date instanceof Date ? date : new Date(date);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
 /**
  * Converts a Firebase Timestamp, Date object, or Number (ms) to a local Date object.
  * Essential for displaying UTC dates in the user's local timezone.
@@ -180,6 +172,14 @@ export function uuidv4() {
     );
 }
 
+let pendingConfirmResolve = null;
+
+/**
+ * Modal de confirmación propio (reemplaza window.confirm()).
+ * Si el modal se cierra sin responder (clic fuera, Escape) o se abre otro,
+ * la confirmación anterior se resuelve como "cancelar" para que nunca
+ * quede una acción pendiente que se ejecute más tarde por error.
+ */
 export async function confirmAction(message, title = '¿Estás seguro?', options = {}) {
     const modal = document.getElementById('confirm-modal');
     const msgEl = document.getElementById('confirm-modal-message');
@@ -188,6 +188,11 @@ export async function confirmAction(message, title = '¿Estás seguro?', options
     const cancelBtn = document.getElementById('confirm-cancel-btn');
 
     if (!modal) return window.confirm(message);
+
+    if (pendingConfirmResolve) {
+        pendingConfirmResolve(false);
+        pendingConfirmResolve = null;
+    }
 
     const {
         okText = 'Confirmar',
@@ -199,28 +204,30 @@ export async function confirmAction(message, title = '¿Estás seguro?', options
     msgEl.textContent = message;
     okBtn.textContent = okText;
     cancelBtn.textContent = cancelText;
-    
-    // Reset and apply style
     okBtn.style.background = isDanger ? '#ff8a80' : 'var(--primary)';
 
     modal.style.display = 'block';
 
     return new Promise((resolve) => {
-        const handleOk = () => {
-            cleanup();
-            resolve(true);
-        };
-        const handleCancel = () => {
-            cleanup();
-            resolve(false);
-        };
-        const cleanup = () => {
-            okBtn.removeEventListener('click', handleOk);
-            cancelBtn.removeEventListener('click', handleCancel);
+        let observer = null;
+        const finish = (result) => {
+            if (pendingConfirmResolve !== finish) return;
+            pendingConfirmResolve = null;
+            okBtn.onclick = null;
+            cancelBtn.onclick = null;
+            if (observer) observer.disconnect();
             modal.style.display = 'none';
+            resolve(result);
         };
+        pendingConfirmResolve = finish;
 
-        okBtn.addEventListener('click', handleOk);
-        cancelBtn.addEventListener('click', handleCancel);
+        okBtn.onclick = () => finish(true);
+        cancelBtn.onclick = () => finish(false);
+
+        // Cerrado desde fuera (clic en el fondo o tecla Escape) => cancelar
+        observer = new MutationObserver(() => {
+            if (modal.style.display !== 'block') finish(false);
+        });
+        observer.observe(modal, { attributes: true, attributeFilter: ['style'] });
     });
 }

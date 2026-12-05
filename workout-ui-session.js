@@ -1,6 +1,7 @@
-import { state } from './state.js';
+import { state, persistActiveWorkout } from './state.js';
 import { t } from './i18n.js';
 import * as FB from './firebase-config.js';
+import { escapeHtml } from './utils.js';
 
 /**
  * Renders the review list of exercises and sets within the workout session modal.
@@ -14,11 +15,11 @@ export function renderWorkoutSession() {
     if (finishBtn) {
         if (!state.user || !state.user.uid) {
             finishBtn.disabled = true;
-            finishBtn.textContent = state.language === 'es' ? "Cargando sesión..." : "Loading session...";
+            finishBtn.textContent = "Cargando sesión...";
             finishBtn.style.opacity = '0.5';
         } else {
             finishBtn.disabled = false;
-            finishBtn.textContent = t('finish_workout', state.language);
+            finishBtn.textContent = t('finish_workout');
             finishBtn.style.opacity = '1';
         }
     }
@@ -29,15 +30,15 @@ export function renderWorkoutSession() {
         div.className = 'meal-card';
         div.style.marginBottom = '15px';
         
-        const unitLabel = ex.weightUnit === 'plates' ? t('unit_plates', state.language) : 'kg';
+        const unitLabel = ex.weightUnit === 'plates' ? t('unit_plates') : 'kg';
         const weightPerPlate = ex.weightPerPlate || 0;
         div.innerHTML = `
             <div class="meal-header">
-                <h3 style="font-size:0.9rem;">${ex.exerciseName}</h3>
-                <button class="add-mini-btn add-set-btn" style="border-color:var(--primary); color:var(--primary);">${t('add_set', state.language)}</button>
+                <h3 style="font-size:0.9rem;">${escapeHtml(ex.exerciseName)}</h3>
+                <button class="add-mini-btn add-set-btn" style="border-color:var(--primary); color:var(--primary);">${t('add_set')}</button>
             </div>
             <div class="sets-list" style="padding:10px;">
-                ${ex.notes ? `<div style="font-size: 0.75rem; background: rgba(100, 181, 246, 0.05); padding: 6px; border-radius: 4px; margin-bottom: 8px; border-left: 2px solid var(--secondary); color: var(--text-light);">📝 ${ex.notes}</div>` : ''}
+                ${ex.notes ? `<div style="font-size: 0.75rem; background: rgba(100, 181, 246, 0.05); padding: 6px; border-radius: 4px; margin-bottom: 8px; border-left: 2px solid var(--secondary); color: var(--text-light);">📝 ${escapeHtml(ex.notes)}</div>` : ''}
                 <div style="display: flex; gap: 6px; margin-bottom: 6px; font-size: 0.65rem; color: var(--text-light); font-weight: bold; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 2px;">
                     <div style="min-width: 18px;">#</div>
                     <div style="width: 48px; text-align: center;">${unitLabel}</div>
@@ -55,7 +56,7 @@ export function renderWorkoutSession() {
                             ${(ex.weightUnit === 'plates' && weightPerPlate > 0) ? `<small style="font-size:0.55rem; color:var(--primary); font-weight:bold;">(${ (set.weightKg * weightPerPlate).toFixed(1).replace(/\.0$/, '') } kg)</small>` : ''}
                         </div>
                         <input type="number" class="set-reps" data-ex="${exIdx}" data-set="${setIdx}" value="${set.reps}" style="width:48px; padding:4px;">
-                        <span style="font-size:0.75rem;">${ex.loadMode === 'time' || ex.trackingMode === 'time' ? 'seg' : 'reps'}</span>
+                        <span style="font-size:0.75rem;">${ex.trackingMode === 'time' ? 'seg' : 'reps'}</span>
                         ${ex.partialRepsEnabled ? `
                             <div style="display:flex; align-items:center; gap:3px; margin-left:4px;">
                                 <span style="font-size:0.75rem;">+</span>
@@ -78,6 +79,7 @@ export function renderWorkoutSession() {
                 createdAt: FB.Timestamp.now(),
                 setIndex: ex.sets.length
             });
+            persistActiveWorkout();
             renderWorkoutSession();
         };
 
@@ -85,18 +87,19 @@ export function renderWorkoutSession() {
             btn.onclick = () => {
                 const sIdx = parseInt(btn.dataset.set);
                 ex.sets.splice(sIdx, 1);
+                persistActiveWorkout();
                 renderWorkoutSession();
             };
         });
 
         div.querySelectorAll('.set-weight').forEach(input => {
-            input.onchange = () => ex.sets[parseInt(input.dataset.set)].weightKg = parseFloat(input.value) || 0;
+            input.onchange = () => { ex.sets[parseInt(input.dataset.set)].weightKg = parseFloat(input.value) || 0; persistActiveWorkout(); };
         });
         div.querySelectorAll('.set-reps').forEach(input => {
-            input.onchange = () => ex.sets[parseInt(input.dataset.set)].reps = parseInt(input.value) || 0;
+            input.onchange = () => { ex.sets[parseInt(input.dataset.set)].reps = parseInt(input.value) || 0; persistActiveWorkout(); };
         });
         div.querySelectorAll('.set-partial-reps').forEach(input => {
-            input.onchange = () => ex.sets[parseInt(input.dataset.set)].partialReps = parseInt(input.value) || 0;
+            input.onchange = () => { ex.sets[parseInt(input.dataset.set)].partialReps = parseInt(input.value) || 0; persistActiveWorkout(); };
         });
 
         list.appendChild(div);
@@ -137,7 +140,7 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
 
     onSetInfoAssigned({ routineId, exerciseId, setIndex, exIndex });
 
-    title.textContent = t('set_x_of_y', state.language)
+    title.textContent = t('set_x_of_y')
         .replace('{x}', setIndex + 1)
         .replace('{y}', exercise.sets);
     
@@ -148,8 +151,8 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
 
     const lastLoggedSet = currentExSession.sets[currentExSession.sets.length - 1];
     
-    const unitLabel = exercise.weightUnit === 'plates' ? t('unit_plates', state.language) : 'kg';
-    if (weightLabel) weightLabel.textContent = `${t('weight', state.language)} (${unitLabel})`;
+    const unitLabel = exercise.weightUnit === 'plates' ? t('unit_plates') : 'kg';
+    if (weightLabel) weightLabel.textContent = `${t('weight')} (${unitLabel})`;
     
     const updateTotalWeightDisplay = () => {
         const plates = parseFloat(weightIn.value) || 0;
@@ -205,10 +208,10 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
     const isLastSet = isLastSetOfEx;
     
     if (isLastEx && isLastSet) {
-        saveBtn.textContent = t('finish_workout_now', state.language);
+        saveBtn.textContent = t('finish_workout_now');
         saveBtn.style.background = 'var(--secondary)';
     } else {
-        saveBtn.textContent = t('save_and_continue', state.language);
+        saveBtn.textContent = t('save_and_continue');
         saveBtn.style.background = 'var(--primary)';
     }
 

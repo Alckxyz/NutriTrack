@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { state, fetchFoodConversions } from './state.js';
 import * as UI from './ui.js';
 import { dom } from './dom-elements.js';
 import { t } from './i18n.js';
@@ -22,7 +22,7 @@ export function initDatabaseUI(refreshUI) {
     dom.copyPromptBtn.onclick = () => {
         navigator.clipboard.writeText(AI_PROMPT).then(() => {
             const originalText = dom.copyPromptBtn.textContent;
-            dom.copyPromptBtn.textContent = t('prompt_copied', state.language);
+            dom.copyPromptBtn.textContent = t('prompt_copied');
             dom.copyPromptBtn.style.background = 'rgba(129, 199, 132, 0.2)';
             setTimeout(() => {
                 dom.copyPromptBtn.textContent = originalText;
@@ -62,10 +62,10 @@ export function initDatabaseUI(refreshUI) {
 
 export function openDbModalForAdd() {
     const dbModalTitleEl = document.getElementById('db-modal-title');
-    if (dbModalTitleEl) dbModalTitleEl.textContent = t('db_modal_title_add', state.language);
+    if (dbModalTitleEl) dbModalTitleEl.textContent = t('db_modal_title_add');
     if (dom.pasteFoodBtn) dom.pasteFoodBtn.classList.remove('hidden');
     if (dom.dbToRecipeBtn) dom.dbToRecipeBtn.classList.add('hidden');
-    dom.dbSaveBtn.textContent = t('save_to_list', state.language);
+    dom.dbSaveBtn.textContent = t('save_to_list');
     dom.dbEditId.value = '';
     
     if (dom.newFoodForm) {
@@ -98,7 +98,7 @@ export async function openDbModalForEdit(foodId) {
     if (!food) return;
     const isOwner = state.user && food.ownerId === state.user.uid;
     const dbModalTitleEl = document.getElementById('db-modal-title');
-    if (dbModalTitleEl) dbModalTitleEl.textContent = isOwner ? t('db_modal_title_edit', state.language) : t('conversions_title', state.language);
+    if (dbModalTitleEl) dbModalTitleEl.textContent = isOwner ? t('db_modal_title_edit') : t('conversions_title');
     if (dom.pasteFoodBtn) dom.pasteFoodBtn.classList.add('hidden');
     
     if (dom.dbToRecipeBtn) {
@@ -109,7 +109,7 @@ export async function openDbModalForEdit(foodId) {
         };
     }
     
-    dom.dbSaveBtn.textContent = isOwner ? t('update_food', state.language) : t('save_conversions', state.language);
+    dom.dbSaveBtn.textContent = isOwner ? t('update_food') : t('save_conversions');
     dom.dbEditId.value = food.id;
     
     // Set values
@@ -140,7 +140,7 @@ export async function openDbModalForEdit(foodId) {
     
     // Load conversions from the shared state.foodConversions
     // Also trigger an explicit public fetch to ensure we see all community contributions
-    import('./state.js').then(m => m.fetchFoodConversions(foodId, () => {
+    fetchFoodConversions(foodId, () => {
         const convContainer = document.getElementById('db-conversions-container');
         if (convContainer) {
             convContainer.innerHTML = '';
@@ -151,7 +151,7 @@ export async function openDbModalForEdit(foodId) {
                 Nutrients.addConversionRow('db-conversions-container', c.name, qty, weight, c.id, c.ownerId);
             });
         }
-    }));
+    });
 
     const conversions = state.foodConversions[foodId] || [];
     conversions.forEach(c => {
@@ -170,14 +170,6 @@ export function refreshLibrary() {
         dom.librarySearchInput, 
         dom.librarySortSelect, 
         openDbModalForEdit, 
-        deleteFromDatabase,
-        (foodId) => {
-            dom.libraryModal.style.display = 'none';
-            RecipesLogic.openRecipeEditorWithFood(foodId);
-        }
+        deleteFromDatabase
     );
 }
-
-// removed function deleteFromDatabase() {}
-// removed function handleNewFoodSubmit() {}
-// removed function handlePasteFood() {}

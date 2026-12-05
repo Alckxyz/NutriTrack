@@ -1,5 +1,4 @@
 import { t } from './i18n.js';
-import { state } from './state.js';
 
 export const sessionModals = `
     <!-- Modal for Active Workout Session -->
@@ -12,7 +11,7 @@ export const sessionModals = `
             </div>
             <div style="display: flex; gap: 10px;">
                 <button id="cancel-workout-btn" class="secondary-btn" style="flex: 1;">Cancelar</button>
-                <button id="finish-workout-btn" class="primary-btn" style="flex: 2;" data-t="finish_workout">${t('finish_workout', state.language)}</button>
+                <button id="finish-workout-btn" class="primary-btn" style="flex: 2;" data-t="finish_workout">${t('finish_workout')}</button>
             </div>
         </div>
     </div>
