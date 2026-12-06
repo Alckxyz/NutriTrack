@@ -16,6 +16,18 @@ export const exerciseSettingsModals = `
                         <span class="slider round"></span>
                     </label>
                 </div>
+                <div class="form-group" style="background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+                    <label for="timer-volume-range" style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <span data-t="timer_volume_label">Volumen del cronómetro</span>
+                        <span id="timer-volume-value" style="color: var(--primary); font-weight: bold;">80%</span>
+                    </label>
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span>🔈</span>
+                        <input type="range" id="timer-volume-range" min="0" max="100" step="5" value="80" style="flex: 1; accent-color: var(--primary);">
+                        <span>🔊</span>
+                        <button id="timer-volume-test" class="secondary-btn" type="button" style="padding: 6px 10px;" data-t="timer_volume_test">Probar</button>
+                    </div>
+                </div>
             </div>
 
             <div class="settings-section">

@@ -1,0 +1,201 @@
+// "Mis ejercicios": lista de todos los ejercicios añadidos a las rutinas, con
+// opción de borrarlos por completo.
+//
+// Borrar un ejercicio elimina:
+// - el ejercicio de TODAS las rutinas donde aparece (comparten la misma progresión),
+// - su rastro en el historial de entrenamientos (los datos de la gráfica de progresión);
+//   si un entrenamiento se queda sin ejercicios, se borra ese entrenamiento entero.
+// No queda nada del ejercicio en la base de datos.
+//
+// También aparecen ejercicios antiguos que el usuario ya no usa, para poder limpiarlos:
+// - los que ya no están en ninguna rutina pero dejaron historial de progresión;
+// - los que quedaron guardados dentro de rutinas ya borradas (antes, al borrar una
+//   rutina, sus ejercicios se quedaban en la base de datos). Se buscan en las rutinas
+//   que aparecen en el historial de entrenamientos.
+
+import * as FB from './firebase-config.js';
+import { state } from './state.js';
+import { t } from './i18n.js';
+import * as Utils from './utils.js';
+
+/** Identificador de progresión de un ejercicio de rutina o de un registro del historial. */
+function groupIdOf(ex) {
+    return String(ex.exerciseGroupId || ex.exerciseId || ex.id || '');
+}
+
+// Ejercicios encontrados dentro de rutinas ya borradas: { routineId, id, ...datos }
+let leftoverExercises = [];
+let leftoversScanned = false;
+
+/** Busca ejercicios que quedaron guardados en rutinas que ya no existen. */
+async function scanLeftoverExercises() {
+    if (!state.user) return;
+    const uid = state.user.uid;
+    const activeIds = new Set(state.routines.map(r => r.id));
+    const candidates = new Set();
+    state.workoutLogs.forEach(log => { if (log.routineId) candidates.add(String(log.routineId)); });
+    [state.lastFinishedRoutineId, state.selectedRoutineId].forEach(id => { if (id) candidates.add(String(id)); });
+
+    const found = [];
+    await Promise.all(Array.from(candidates).filter(rid => !activeIds.has(rid)).map(async rid => {
+        try {
+            const snap = await FB.getDocs(FB.collection(FB.db, 'users', uid, 'routines', rid, 'exercises'));
+            snap.docs.forEach(d => found.push({ routineId: rid, id: d.id, ...d.data() }));
+        } catch (e) { console.warn("No se pudo revisar la rutina borrada", rid, e); }
+    }));
+    leftoverExercises = found;
+    leftoversScanned = true;
+}
+
+/** Junta los ejercicios por grupo de progresión: dónde están y cuántos entrenamientos tienen. */
+function collectExercises() {
+    const groups = new Map();
+    const getGroup = (gid, name) => {
+        if (!groups.has(gid)) groups.set(gid, { gid, name, routines: [], instances: [], logCount: 0, leftoverCount: 0 });
+        return groups.get(gid);
+    };
+
+    state.routines.forEach(routine => {
+        (routine.exercises || []).forEach(ex => {
+            const g = getGroup(groupIdOf(ex), ex.name);
+            g.name = ex.name || g.name; // el nombre actual de la rutina manda
+            g.instances.push({ routineId: routine.id, exerciseId: ex.id });
+            if (!g.routines.includes(routine.name)) g.routines.push(routine.name || 'Rutina');
+        });
+    });
+
+    leftoverExercises.forEach(ex => {
+        const g = getGroup(groupIdOf(ex), ex.name || 'Ejercicio');
+        g.instances.push({ routineId: ex.routineId, exerciseId: ex.id });
+        g.leftoverCount++;
+    });
+
+    state.workoutLogs.forEach(log => {
+        const seen = new Set();
+        (log.exercises || []).forEach(ex => {
+            const gid = groupIdOf(ex);
+            if (!gid || seen.has(gid)) return;
+            seen.add(gid);
+            const g = getGroup(gid, ex.exerciseName || 'Ejercicio');
+            g.logCount++;
+        });
+    });
+
+    return Array.from(groups.values())
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+}
+
+export function openManageExercisesModal(refreshUI) {
+    const modal = document.getElementById('manage-exercises-modal');
+    if (!modal) return;
+    const search = document.getElementById('manage-exercises-search');
+    if (search) {
+        search.value = '';
+        search.oninput = () => renderManageExercisesList(refreshUI);
+    }
+    modal.style.display = 'block';
+    leftoversScanned = false;
+    renderManageExercisesList(refreshUI);
+    scanLeftoverExercises().then(() => {
+        if (modal.style.display === 'block') renderManageExercisesList(refreshUI);
+    });
+}
+
+export function renderManageExercisesList(refreshUI) {
+    const list = document.getElementById('manage-exercises-list');
+    if (!list) return;
+    const filter = (document.getElementById('manage-exercises-search')?.value || '').trim().toLowerCase();
+
+    const exercises = collectExercises().filter(g => !filter || (g.name || '').toLowerCase().includes(filter));
+    list.innerHTML = '';
+
+    if (!leftoversScanned) {
+        const note = document.createElement('div');
+        note.style.cssText = 'padding: 6px 12px; font-size: 0.75rem; color: var(--text-light);';
+        note.textContent = '⏳ ' + t('scanning_old_exercises');
+        list.appendChild(note);
+    }
+
+    if (exercises.length === 0) {
+        if (!leftoversScanned) return;
+        list.innerHTML = `<div style="padding:20px; text-align:center; color:var(--text-light);">${filter ? t('no_exercises_found') : t('no_exercises_yet')}</div>`;
+        return;
+    }
+
+    exercises.forEach(g => {
+        const where = g.routines.length > 0
+            ? `${t('in_routines')}: ${g.routines.map(r => Utils.escapeHtml(r)).join(', ')}`
+            : `<span style="color:#ffb74d;">${g.leftoverCount > 0 ? t('in_deleted_routine') : t('only_history')}</span>`;
+        const history = `${g.logCount} ${g.logCount === 1 ? t('workout_singular') : t('workout_plural')}`;
+
+        const item = document.createElement('div');
+        item.className = 'library-item';
+        item.innerHTML = `
+            <div class="library-item-info" style="flex: 1; min-width: 0;">
+                <strong>${Utils.escapeHtml(g.name || 'Ejercicio')}</strong><br>
+                <small style="color:var(--text-light);">${where}</small><br>
+                <small style="color:var(--text-light);">📈 ${history}</small>
+            </div>
+            <div class="library-item-actions">
+                <button class="delete-btn" style="padding: 4px 8px;" title="${t('delete_btn')}">🗑️</button>
+            </div>`;
+        item.querySelector('.delete-btn').onclick = async () => {
+            const deleted = await deleteExerciseCompletely(g);
+            if (deleted) {
+                renderManageExercisesList(refreshUI);
+                if (refreshUI) refreshUI();
+            }
+        };
+        list.appendChild(item);
+    });
+}
+
+/** Borra el ejercicio de todas las rutinas y todo su historial de progresión. */
+export async function deleteExerciseCompletely(group) {
+    if (!state.user) return false;
+    const uid = state.user.uid;
+
+    // Si está en un entrenamiento en curso, borrarlo descuadraría la sesión
+    if (state.activeWorkout && (state.activeWorkout.exercises || []).some(ex => groupIdOf(ex) === group.gid)) {
+        Utils.showToast("⚠️ " + t('exercise_in_active_workout'));
+        return false;
+    }
+
+    const message = t('confirm_delete_exercise_full')
+        .replace('{name}', group.name || 'Ejercicio')
+        .replace('{routines}', new Set(group.instances.map(i => i.routineId)).size)
+        .replace('{logs}', group.logCount);
+    if (!(await Utils.confirmAction(message, t('confirm'), { okText: t('delete_btn'), isDanger: true }))) return false;
+
+    // Ids de los ejercicios de rutina, por si algún registro antiguo no guardó el grupo
+    const exerciseIds = new Set(group.instances.map(i => i.exerciseId));
+    const belongs = (ex) => groupIdOf(ex) === group.gid || (ex.exerciseId && exerciseIds.has(ex.exerciseId));
+
+    try {
+        const ops = [];
+
+        // 1. Quitar el ejercicio de todas las rutinas
+        group.instances.forEach(({ routineId, exerciseId }) => {
+            ops.push(FB.deleteDoc(FB.doc(FB.db, 'users', uid, 'routines', routineId, 'exercises', exerciseId)));
+        });
+
+        // 2. Quitar sus datos del historial de entrenamientos
+        state.workoutLogs.forEach(log => {
+            const exercises = log.exercises || [];
+            if (!exercises.some(belongs)) return;
+            const remaining = exercises.filter(ex => !belongs(ex));
+            const logRef = FB.doc(FB.db, 'users', uid, 'workoutLogs', log.id);
+            ops.push(remaining.length === 0 ? FB.deleteDoc(logRef) : FB.updateDoc(logRef, { exercises: remaining }));
+        });
+
+        await Promise.all(ops);
+        const deletedKeys = new Set(group.instances.map(i => i.routineId + '/' + i.exerciseId));
+        leftoverExercises = leftoverExercises.filter(ex => !deletedKeys.has(ex.routineId + '/' + ex.id));
+        Utils.showToast("🗑️ " + t('exercise_deleted_full'));
+        return true;
+    } catch (e) {
+        console.error("Error deleting exercise completely:", e);
+        Utils.showToast("❌ Error");
+        return false;
+    }
+}

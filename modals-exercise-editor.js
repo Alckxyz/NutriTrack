@@ -11,7 +11,7 @@ export const editorModals = `
                 <input type="hidden" id="ex-edit-id">
                 <div class="form-group">
                     <label data-t="prompt_exercise_name">${t('prompt_exercise_name')}</label>
-                    <input type="text" id="ex-name" required placeholder="Ej: Press de Banca" list="exercise-names-list">
+                    <input type="text" id="ex-name" required placeholder="Ej: Press de Banca" list="exercise-names-list" autocomplete="off">
                     <datalist id="exercise-names-list"></datalist>
                 </div>
                 <div class="stats-form-grid">
@@ -66,6 +66,8 @@ export const editorModals = `
                             <option value="single" data-t="time_mode_single">Un solo cronómetro</option>
                             <option value="unilateral" data-t="time_mode_unilateral">Dos (Unilateral)</option>
                         </select>
+                        <label for="ex-prep-time" data-t="prep_time_label" style="margin-top: 8px; display: block;">Preparación (seg)</label>
+                        <input type="number" id="ex-prep-time" value="10" min="0" max="120" step="1">
                     </div>
                     <div class="form-group">
                         <label data-t="load_mode_label">Peso</label>
@@ -98,7 +100,7 @@ export const editorModals = `
             <h2 data-t="replace_exercise">${t('replace_exercise')}</h2>
             <div class="form-group" style="margin-top: 1rem;">
                 <label data-t="prompt_exercise_name">Nuevo nombre:</label>
-                <input type="text" id="replace-ex-name" required>
+                <input type="text" id="replace-ex-name" required autocomplete="off">
             </div>
             <div class="form-group">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">

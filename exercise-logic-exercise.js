@@ -21,6 +21,62 @@ function updateExerciseNamesDatalist() {
     });
 }
 
+/** Segundos de preparación antes del cronómetro del ejercicio (0 = empieza directo). */
+function readPrepTime() {
+    const val = parseInt(document.getElementById('ex-prep-time')?.value);
+    return isNaN(val) ? 10 : Math.max(0, Math.min(120, val));
+}
+
+/** Busca un ejercicio ya creado con ese nombre (sin importar mayúsculas). */
+function findExistingByName(name) {
+    const key = String(name || '').trim().toLowerCase();
+    if (!key) return null;
+    for (const r of state.routines) {
+        const found = (r.exercises || []).find(ex => (ex.name || '').trim().toLowerCase() === key);
+        if (found) return found;
+    }
+    return null;
+}
+
+/** Pone en el formulario la configuración de un ejercicio (series, reps, peso, descansos...). */
+function fillFormWithExercise(ex) {
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    const fire = (id) => { const el = document.getElementById(id); if (el) el.dispatchEvent(new Event('change')); };
+
+    dom.exSets.value = ex.sets ?? 3;
+    dom.exReps.value = ex.reps ?? 10;
+    setVal('ex-min-reps', ex.minReps ?? '');
+    setVal('ex-max-reps', ex.maxReps ?? '');
+    const partial = document.getElementById('ex-partial-reps-enabled');
+    if (partial) partial.checked = !!ex.partialRepsEnabled;
+    dom.exWeight.value = ex.weight ?? 0;
+    setVal('ex-weight-unit', ex.weightUnit || 'kg');
+    setVal('ex-weight-per-plate', ex.weightPerPlate ?? '');
+    setVal('ex-load-mode', ex.loadMode || 'external_total');
+    setVal('ex-tracking-mode', ex.trackingMode || 'reps');
+    setVal('ex-time-mode', ex.timeMode || 'single');
+    setVal('ex-prep-time', ex.prepTime ?? 10);
+    if (ex.restBetweenSets != null) dom.exRestSets.value = (ex.restBetweenSets / 60).toFixed(1).replace(/\.0$/, '');
+    if (ex.restBetweenExercises != null) dom.exRestExercises.value = (ex.restBetweenExercises / 60).toFixed(1).replace(/\.0$/, '');
+
+    // Actualiza lo que se muestra u oculta según el modo (peso corporal, tiempo, placas)
+    fire('ex-load-mode');
+    fire('ex-tracking-mode');
+}
+
+/** Aviso bajo el nombre cuando se cargó la configuración de un ejercicio existente. */
+function setExistingHint(visible) {
+    let hint = document.getElementById('ex-existing-hint');
+    if (!hint) {
+        hint = document.createElement('small');
+        hint.id = 'ex-existing-hint';
+        hint.style.cssText = 'display: block; margin-top: 4px; color: var(--primary); font-size: 0.75rem;';
+        dom.exName.insertAdjacentElement('afterend', hint);
+    }
+    hint.textContent = visible ? 'ℹ️ ' + t('existing_exercise_loaded') : '';
+    hint.style.display = visible ? 'block' : 'none';
+}
+
 export function addExercise(routineId) {
     if (!state.user) return alert("Inicia sesión para añadir ejercicios");
     const modal = dom.exerciseModal;
@@ -65,6 +121,24 @@ export function addExercise(routineId) {
         updateVisibility();
     }
 
+    // Al elegir (o escribir) un ejercicio que ya existe, se muestra su configuración
+    // antes de confirmar, para que lo que se ve sea lo que se guarda.
+    let loadedFromExisting = false;
+    setExistingHint(false);
+    const onNameChange = () => {
+        const existing = findExistingByName(dom.exName.value);
+        if (existing) {
+            fillFormWithExercise(existing);
+            loadedFromExisting = true;
+            setExistingHint(true);
+        } else if (loadedFromExisting) {
+            setExistingHint(false);
+            loadedFromExisting = false;
+        }
+    };
+    dom.exName.oninput = onNameChange;
+    dom.exName.onchange = onNameChange;
+
     dom.exRoutineId.value = routineId;
     dom.exEditId.value = '';
     const titleEl = document.getElementById('ex-modal-title');
@@ -79,6 +153,9 @@ export function editExercise(routineId, exerciseId) {
     const ex = routine.exercises.find(e => e.id === exerciseId);
     if (!ex) return;
     updateExerciseNamesDatalist();
+    dom.exName.oninput = null;
+    dom.exName.onchange = null;
+    setExistingHint(false);
     dom.exName.value = ex.name;
     dom.exSets.value = ex.sets;
     dom.exReps.value = ex.reps;
@@ -125,6 +202,8 @@ export function editExercise(routineId, exerciseId) {
             timeModeGroup.classList.toggle('hidden', !isTime);
             const tmSelect = document.getElementById('ex-time-mode');
             if (tmSelect) tmSelect.value = ex.timeMode || 'single';
+            const prepIn = document.getElementById('ex-prep-time');
+            if (prepIn) prepIn.value = ex.prepTime ?? 10;
         }
         
         trackingModeSelect.onchange = () => {
@@ -167,6 +246,7 @@ export async function handleExerciseSubmit(e, refreshUI) {
         weightPerPlate: isNaN(weightPerPlateVal) ? null : weightPerPlateVal,
         trackingMode: document.getElementById('ex-tracking-mode').value,
         timeMode: document.getElementById('ex-time-mode').value,
+        prepTime: readPrepTime(),
         loadMode: document.getElementById('ex-load-mode').value,
         loadMultiplier: document.getElementById('ex-load-mode').value === 'external_single' ? 2 : 1,
         restBetweenSets: Math.round(parseFloat(dom.exRestSets.value) * 60) || 60,
@@ -189,22 +269,28 @@ export async function handleExerciseSubmit(e, refreshUI) {
             ? Math.max(0, ...routine.exercises.map(ex => ex.order || 0))
             : -1;
 
-        const exerciseGroupId = existingSameName ? existingSameName.exerciseGroupId : Utils.uuidv4();
-        
-        // If we found an existing exercise with the same name, use its most recent data
-        let finalData = { ...data };
+        const exerciseGroupId = existingSameName
+            ? (existingSameName.exerciseGroupId || existingSameName.id)
+            : Utils.uuidv4();
+
+        // Se guarda exactamente lo que se ve en el formulario (al elegir un ejercicio
+        // existente ya se cargó ahí su configuración). Antes se copiaba en silencio la
+        // configuración antigua y se ignoraba lo que el usuario veía o cambiaba.
+        const finalData = { ...data };
+
+        // Mismo ejercicio en otras rutinas: comparten configuración, así que si se
+        // cambió algo se actualiza también en las demás (igual que al editar)
         if (existingSameName) {
-            finalData = {
-                ...finalData,
-                sets: existingSameName.sets,
-                reps: existingSameName.reps,
-                weight: existingSameName.weight,
-                trackingMode: existingSameName.trackingMode,
-                loadMode: existingSameName.loadMode,
-                loadMultiplier: existingSameName.loadMultiplier,
-                restBetweenSets: existingSameName.restBetweenSets,
-                restBetweenExercises: existingSameName.restBetweenExercises
-            };
+            const syncOps = [];
+            state.routines.forEach(r => {
+                (r.exercises || []).forEach(e => {
+                    if ((e.exerciseGroupId || e.id) === exerciseGroupId) {
+                        const ref = FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', e.id);
+                        syncOps.push(FB.updateDoc(ref, data));
+                    }
+                });
+            });
+            await Promise.all(syncOps).catch(err => console.warn("Could not sync exercise group", err));
         }
 
         const colRef = FB.collection(FB.db, 'users', state.user.uid, 'routines', routineId, 'exercises');

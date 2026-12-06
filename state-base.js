@@ -31,6 +31,7 @@ export function createDefaultUserData() {
         lastFinishedRoutineId: null,
         visibleMicros: [], // Micronutrientes visibles en el resumen
         timerEnabled: true,
+        timerVolume: 80, // Volumen del pitido del cronómetro (0-100)
         goals: {
             calories: 0,
             protein: 0,

@@ -243,6 +243,7 @@ async function openManualLogModal(logId = null) {
     const saveBtn = document.getElementById('manual-log-save-btn');
     const addSetBtn = document.getElementById('manual-log-add-set');
     const idIn = document.getElementById('manual-log-id');
+    const deleteBtn = document.getElementById('manual-log-delete-btn');
 
     idIn.value = logId || '';
     setsList.innerHTML = '';
@@ -307,6 +308,39 @@ async function openManualLogModal(logId = null) {
     }
 
     addSetBtn.onclick = () => renderSetRow();
+
+    // Borrar sesión: solo al editar una sesión ya guardada
+    if (deleteBtn) {
+        deleteBtn.classList.toggle('hidden', !(logId && logData));
+        deleteBtn.onclick = async () => {
+            if (!logId || !logData) return;
+            const others = (logData.exercises || []).filter(e => e.exerciseGroupId !== currentGroupId);
+            const message = others.length > 0
+                ? `¿Borrar esta sesión de "${exData?.exerciseName || 'este ejercicio'}"? Los demás ejercicios de ese entrenamiento se conservan. No se puede deshacer.`
+                : '¿Borrar esta sesión? No se puede deshacer.';
+            if (!(await Utils.confirmAction(message, t('confirm'), { okText: t('delete_btn'), isDanger: true }))) return;
+            try {
+                const FB = await import('./firebase-config.js');
+                const docRef = FB.doc(FB.db, 'users', state.user.uid, 'workoutLogs', logId);
+                // Si el entrenamiento solo tenía este ejercicio se borra entero;
+                // si no, solo se quita este ejercicio y los demás quedan intactos
+                if (others.length === 0) await FB.deleteDoc(docRef);
+                else await FB.updateDoc(docRef, { exercises: others });
+                // Se quita también de la copia local para que la gráfica se actualice ya
+                const local = state.workoutLogs.find(l => l.id === logId);
+                if (local) {
+                    if (others.length === 0) state.workoutLogs = state.workoutLogs.filter(l => l.id !== logId);
+                    else local.exercises = others;
+                }
+                modal.style.display = 'none';
+                Utils.showToast("🗑️ Sesión borrada");
+                renderChart();
+            } catch (e) {
+                console.error("Error deleting session:", e);
+                Utils.showToast("❌ Error");
+            }
+        };
+    }
 
     saveBtn.onclick = async () => {
         const dateStr = dateIn.value;

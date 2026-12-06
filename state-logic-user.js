@@ -93,6 +93,7 @@ export const saveState = async (callback) => {
         goals: state.goals,
         visibleMicros: state.visibleMicros || [],
         timerEnabled: state.timerEnabled,
+        timerVolume: state.timerVolume ?? 80,
         selectedRoutineId: state.selectedRoutineId || null,
         lastFinishedRoutineId: state.lastFinishedRoutineId || null,
         exercisePlans: state.exercisePlans || [],
@@ -179,6 +180,7 @@ export async function loadUserData(user, refreshUI) {
             if (data.goals) state.goals = data.goals;
             state.visibleMicros = data.visibleMicros || [];
             state.timerEnabled = data.timerEnabled !== undefined ? data.timerEnabled : true;
+            state.timerVolume = typeof data.timerVolume === 'number' ? data.timerVolume : 80;
             state.selectedRoutineId = data.selectedRoutineId || null;
             state.lastFinishedRoutineId = data.lastFinishedRoutineId || null;
             state.exercisePlans = data.exercisePlans || [{ id: 'ep1', name: 'Plan Principal' }];

@@ -8,10 +8,12 @@ import { initProgressionUI } from './progression-logic.js';
 export * from './exercise-logic-routine.js';
 export * from './exercise-logic-exercise.js';
 export * from './exercise-logic-plan.js';
+export * from './exercise-logic-manage.js';
 
 import { handleExerciseSubmit } from './exercise-logic-exercise.js';
 import { openManageRoutinesModal, createNewRoutine } from './exercise-logic-routine.js';
 import { initExercisePlansLogic } from './exercise-logic-plan.js';
+import { openManageExercisesModal } from './exercise-logic-manage.js';
 
 export function initExerciseLogic(refreshUI) {
     initWorkoutLogic(refreshUI);
@@ -24,6 +26,9 @@ export function initExerciseLogic(refreshUI) {
 
     const manageRoutinesBtn = document.getElementById('manage-routines-btn');
     if (manageRoutinesBtn) manageRoutinesBtn.onclick = () => openManageRoutinesModal(refreshUI);
+
+    const manageExercisesBtn = document.getElementById('manage-exercises-btn');
+    if (manageExercisesBtn) manageExercisesBtn.onclick = () => openManageExercisesModal(refreshUI);
 
     const exForm = document.getElementById('exercise-form');
     if (exForm) exForm.onsubmit = (e) => handleExerciseSubmit(e, refreshUI);
@@ -45,6 +50,7 @@ function initExerciseSettings(refreshUI) {
     if (settingsBtn) {
         settingsBtn.onclick = () => {
             if (timerCheck) timerCheck.checked = state.timerEnabled;
+            if (volRange) { volRange.value = state.timerVolume ?? 80; showVolume(); }
             modal.style.display = 'block';
         };
     }
@@ -56,6 +62,23 @@ function initExerciseSettings(refreshUI) {
         };
     }
 
+    // Volumen del pitido del cronómetro
+    const volRange = document.getElementById('timer-volume-range');
+    const volValue = document.getElementById('timer-volume-value');
+    const volTest = document.getElementById('timer-volume-test');
+    const showVolume = () => { if (volValue && volRange) volValue.textContent = volRange.value + '%'; };
+    if (volRange) {
+        volRange.oninput = showVolume;
+        volRange.onchange = () => {
+            state.timerVolume = parseInt(volRange.value) || 0;
+            saveState();
+            import('./exercise-timer.js').then(m => m.playBeep(state.timerVolume));
+        };
+    }
+    if (volTest) {
+        volTest.onclick = () => import('./exercise-timer.js').then(m => m.playBeep(parseInt(volRange?.value ?? 80)));
+    }
+
     if (exportBtn) {
         exportBtn.onclick = () => {
             if (!state.user) return alert("Inicia sesión para exportar.");
@@ -65,7 +88,7 @@ function initExerciseSettings(refreshUI) {
                     name: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight,
                     minReps: ex.minReps ?? null, maxReps: ex.maxReps ?? null,
                     weightUnit: ex.weightUnit || 'kg', weightPerPlate: ex.weightPerPlate ?? null,
-                    trackingMode: ex.trackingMode || 'reps', timeMode: ex.timeMode || 'single',
+                    trackingMode: ex.trackingMode || 'reps', timeMode: ex.timeMode || 'single', prepTime: ex.prepTime ?? 10,
                     partialRepsEnabled: !!ex.partialRepsEnabled,
                     loadMode: ex.loadMode || 'external_total', loadMultiplier: ex.loadMultiplier || 1,
                     restBetweenSets: ex.restBetweenSets, restBetweenExercises: ex.restBetweenExercises

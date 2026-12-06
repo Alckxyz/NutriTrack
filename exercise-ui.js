@@ -183,8 +183,9 @@ function attachExerciseEvents(card, routine) {
                 if (state.activeWorkout && state.activeWorkout.routineId === routine.id) {
                     if (isTime) {
                         import('./exercise-timer.js').then(m => {
-                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single' }, 'exercise', () => {
-                                import('./workout-logic.js').then(wl => wl.openSetEditor(routine.id, exId, idx));
+                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single', prep: ex.prepTime ?? 10 }, 'exercise', () => {
+                                // El descanso empieza ya; la ventana de datos se abre con el tiempo corriendo
+                                import('./workout-logic.js').then(wl => wl.openSetEditor(routine.id, exId, idx, { startRestNow: true }));
                             });
                         });
                     } else {

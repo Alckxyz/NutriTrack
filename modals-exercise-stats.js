@@ -62,7 +62,10 @@ export const statsModals = `
                 <textarea id="manual-log-notes" rows="2" style="width: 100%; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 0.85rem; resize: none;"></textarea>
             </div>
 
-            <button id="manual-log-save-btn" class="primary-btn" style="width: 100%; margin-top: 10px;">Guardar Registro</button>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button id="manual-log-delete-btn" class="delete-btn hidden" style="flex: 1; padding: 12px;">🗑️ Borrar sesión</button>
+                <button id="manual-log-save-btn" class="primary-btn" style="flex: 2;">Guardar Registro</button>
+            </div>
         </div>
     </div>
 `;

@@ -114,7 +114,23 @@ export function startWorkout(routineId, refreshUI) {
 
 let _pendingSetInfo = null;
 
-export function openSetEditor(routineId, exerciseId, setIndex) {
+/** Ejercicios por tiempo: al acabar el tiempo, el descanso empieza ya, antes de llenar los datos. */
+function startRestForSet(exIndex, setIndex) {
+    const exSession = state.activeWorkout?.exercises?.[exIndex];
+    if (!exSession) return false;
+    const isLastSetOfEx = setIndex === (parseInt(exSession.targetSets) || 0) - 1;
+    const isLastEx = exIndex === state.activeWorkout.exercises.length - 1;
+    if (isLastEx && isLastSetOfEx) return false; // tras la última serie no hay descanso
+    const seconds = isLastSetOfEx ? exSession.restBetweenExercises : exSession.restBetweenSets;
+    import('./exercise-timer.js').then(m => m.startTimer(seconds, isLastSetOfEx ? 'exercises' : 'sets'));
+    return true;
+}
+
+/**
+ * Abre la ventana para anotar la serie.
+ * @param {object} options startRestNow: arrancar ya el descanso (al terminar el tiempo de un ejercicio por tiempo)
+ */
+export function openSetEditor(routineId, exerciseId, setIndex, options = {}) {
     if (!state.activeWorkout || !state.activeWorkout.exercises) return;
     const exIndex = state.activeWorkout.exercises.findIndex(e => e.exerciseId === exerciseId);
     
@@ -127,15 +143,20 @@ export function openSetEditor(routineId, exerciseId, setIndex) {
     state.activeWorkout.currentExerciseIndex = exIndex;
     state.activeWorkout.currentSetIndex = setIndex;
 
+    let restStarted = false;
     setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, (info) => {
         _pendingSetInfo = info;
     });
+    if (options.startRestNow && _pendingSetInfo) {
+        restStarted = startRestForSet(exIndex, setIndex);
+        _pendingSetInfo.restStarted = restStarted;
+    }
 }
 
 async function saveCurrentSet(refreshUI) {
     if (!state.activeWorkout || !_pendingSetInfo) return;
 
-    const { routineId, exerciseId, setIndex, exIndex } = _pendingSetInfo;
+    const { routineId, exerciseId, setIndex, exIndex, restStarted } = _pendingSetInfo;
     
     if (exIndex === -1 || !state.activeWorkout.exercises[exIndex]) {
         document.getElementById('set-log-popup').style.display = 'none';
@@ -232,8 +253,9 @@ async function saveCurrentSet(refreshUI) {
     // 3. Ocultar el popup
     document.getElementById('set-log-popup').style.display = 'none';
 
-    // 4. Descanso (no hace falta tras la última serie del entrenamiento)
-    if (!(isLastEx && isLastSetOfEx)) {
+    // 4. Descanso (no hace falta tras la última serie del entrenamiento).
+    // Si ya empezó al acabar el tiempo del ejercicio, no se reinicia.
+    if (!restStarted && !(isLastEx && isLastSetOfEx)) {
         const timerSeconds = isLastSetOfEx ? currentExSession.restBetweenExercises : currentExSession.restBetweenSets;
         import('./exercise-timer.js').then(m => m.startTimer(timerSeconds, isLastSetOfEx ? 'exercises' : 'sets'));
     }

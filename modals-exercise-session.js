@@ -22,6 +22,7 @@ export const sessionModals = `
             <div id="set-log-header" style="text-align: center; margin-bottom: 1rem;">
                 <h3 id="set-log-title" style="color: var(--secondary); font-size: 1rem; margin-bottom: 4px;">Serie 1 de 3</h3>
                 <div id="set-log-ex-name" style="font-size: 0.8rem; color: var(--text-light);">Press de Banca</div>
+                <div id="set-log-rest-display" class="hidden" style="margin-top: 8px; font-size: 0.9rem; font-weight: bold; color: var(--primary);"></div>
             </div>
             
             <div class="form-group">

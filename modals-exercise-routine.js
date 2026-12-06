@@ -38,6 +38,19 @@ export const routineModals = `
         </div>
     </div>
 
+    <!-- Modal "Mis Ejercicios": lista de ejercicios con borrado completo -->
+    <div id="manage-exercises-modal" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <span class="close-btn">&times;</span>
+            <h2 data-t="manage_exercises_title">Mis Ejercicios</h2>
+            <p data-t="manage_exercises_hint" style="font-size: 0.8rem; color: var(--text-light); margin: 0.5rem 0;">Al borrar un ejercicio se quita de todas tus rutinas y se elimina todo su historial de progresión. No se puede deshacer.</p>
+            <input type="text" id="manage-exercises-search" data-t-placeholder="search_exercise_placeholder" placeholder="Buscar ejercicio..." style="width: 100%; margin-bottom: 0.5rem;">
+            <div id="manage-exercises-list" class="library-list" style="margin: 0.5rem 0 1rem 0; max-height: 400px; overflow-y: auto;">
+                <!-- Lista de ejercicios -->
+            </div>
+        </div>
+    </div>
+
     <!-- Modal for Editing Exercises within a Routine (Reordering) -->
     <div id="routine-editor-modal" class="modal">
         <div class="modal-content" style="max-width: 450px;">

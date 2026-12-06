@@ -10,10 +10,35 @@ let hideTimeout = null;
 // Cada temporizador nuevo incrementa este número; las secuencias antiguas lo
 // comparan y se detienen (antes un "saltar" podía reactivar un temporizador cerrado)
 let timerRunId = 0;
+// Tipo del temporizador actual ('sets', 'exercises', 'exercise' o null)
+let currentType = null;
+
+/** Muestra el descanso dentro de la ventana de datos de la serie (el flotante queda detrás). */
+function updatePopupRest(finished = false) {
+    const el = document.getElementById('set-log-rest-display');
+    if (!el) return;
+    const isRest = currentType === 'sets' || currentType === 'exercises';
+    if (!isRest) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    if (finished) {
+        el.textContent = '✅ ' + t('rest_finished');
+        return;
+    }
+    const mins = Math.floor(Math.max(0, remainingSeconds) / 60);
+    const secs = Math.max(0, remainingSeconds) % 60;
+    el.textContent = `⏱️ ${t('rest_running')}: ${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}${isPaused ? ' ⏸' : ''}`;
+}
 
 let audioCtx = null;
 
-function playBeep() {
+/**
+ * Pitido del cronómetro: tres pitidos cortos y fuertes, con el volumen de Ajustes.
+ * Antes era un solo tono suave (onda senoidal a medio volumen) que casi no se oía.
+ * @param {number} volume 0-100; si no se indica, se usa el de Ajustes
+ */
+export function playBeep(volume) {
+    const vol = Math.max(0, Math.min(100, volume ?? state.timerVolume ?? 80)) / 100;
+    if (vol === 0) return;
     // Se crea al primer uso (tras una acción del usuario) para que el navegador permita el sonido
     if (!audioCtx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -21,17 +46,24 @@ function playBeep() {
         audioCtx = new Ctx();
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
-    const oscillator = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    oscillator.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(880, audioCtx.currentTime);
-    gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
-    gainNode.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.1);
-    gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 1.5);
-    oscillator.start(audioCtx.currentTime);
-    oscillator.stop(audioCtx.currentTime + 1.5);
+
+    const now = audioCtx.currentTime;
+    // Onda cuadrada: se oye mucho más fuerte que la senoidal con el mismo volumen
+    [0, 0.3, 0.6].forEach(offset => {
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.type = 'square';
+        oscillator.frequency.setValueAtTime(1000, now + offset);
+        const start = now + offset;
+        gainNode.gain.setValueAtTime(0, start);
+        gainNode.gain.linearRampToValueAtTime(vol, start + 0.01);
+        gainNode.gain.setValueAtTime(vol, start + 0.18);
+        gainNode.gain.linearRampToValueAtTime(0, start + 0.22);
+        oscillator.start(start);
+        oscillator.stop(start + 0.25);
+    });
 }
 
 /**
@@ -50,6 +82,7 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
 
     stopTimer();
     const runId = timerRunId;
+    currentType = type;
     isPaused = false;
     onTimerComplete = onFinishCallback;
     timerUI.classList.remove('hidden');
@@ -62,11 +95,14 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
         updateDisplay();
         startInternalInterval();
     } else {
-        // Temporizador de ejercicio con 10 s de preparación
+        // Temporizador de ejercicio con preparación previa
         const duration = typeof config === 'number' ? config : config.duration;
         const mode = typeof config === 'object' ? config.mode : 'single';
-        
-        runExerciseSequence(duration, mode, label, runId);
+        // Preparación configurable por ejercicio (antes fija en 10 s)
+        const prepRaw = typeof config === 'object' ? Number(config.prep) : NaN;
+        const prep = isNaN(prepRaw) ? 10 : Math.max(0, Math.round(prepRaw));
+
+        runExerciseSequence(duration, mode, label, runId, prep);
     }
 }
 
@@ -77,17 +113,20 @@ function stopTimer() {
     clearTimeout(hideTimeout);
     skipResolver = null;
     onTimerComplete = null;
+    currentType = null;
+    updatePopupRest();
 }
 
-async function runExerciseSequence(duration, mode, label, runId) {
+async function runExerciseSequence(duration, mode, label, runId, prep = 10) {
     const cancelled = () => runId !== timerRunId;
 
-    // 1. Preparación (10 s)
-    label.textContent = `[1/1] ${t('prep_countdown')}`;
-    if (mode === 'unilateral') label.textContent = `[1/2] ${t('prep_countdown')}`;
-    
-    await countdown(10);
-    if (cancelled()) return;
+    // 1. Preparación (si es 0, el ejercicio empieza directo)
+    if (prep > 0) {
+        label.textContent = `[1/1] ${t('prep_countdown')}`;
+        if (mode === 'unilateral') label.textContent = `[1/2] ${t('prep_countdown')}`;
+        await countdown(prep);
+        if (cancelled()) return;
+    }
 
     // 2. Primer lado / ejercicio
     label.textContent = mode === 'unilateral' ? t('limb_left') : t('timer_exercise');
@@ -95,10 +134,12 @@ async function runExerciseSequence(duration, mode, label, runId) {
     if (cancelled()) return;
 
     if (mode === 'unilateral') {
-        // 3. Segunda preparación (10 s)
-        label.textContent = `[2/2] ${t('prep_countdown')}`;
-        await countdown(10);
-        if (cancelled()) return;
+        // 3. Segunda preparación (mismo tiempo que la primera)
+        if (prep > 0) {
+            label.textContent = `[2/2] ${t('prep_countdown')}`;
+            await countdown(prep);
+            if (cancelled()) return;
+        }
 
         // 4. Segundo lado
         label.textContent = t('limb_right');
@@ -153,11 +194,13 @@ function updateDisplay() {
     const mins = Math.floor(remainingSeconds / 60);
     const secs = remainingSeconds % 60;
     display.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    updatePopupRest();
 }
 
 function finishTimer() {
     clearInterval(timerInterval);
     playBeep();
+    updatePopupRest(true);
     if (onTimerComplete) {
         onTimerComplete();
         onTimerComplete = null;
@@ -179,6 +222,7 @@ export function initTimerUI() {
     toggleBtn.onclick = () => {
         isPaused = !isPaused;
         toggleBtn.textContent = isPaused ? '▶' : '⏸';
+        updatePopupRest();
     };
 
     if (skipBtn) {
