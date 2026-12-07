@@ -322,7 +322,7 @@ function countdown(seconds, marker = 0, startAt = Date.now()) {
         currentTick = tick;
 
         clearInterval(timerInterval);
-        timerInterval = setInterval(tick, 250);
+        timerInterval = setInterval(tick, 100);
         tick(); // por si la fase ya terminó (se volvió a la app tras varias fases)
     });
 }
@@ -340,7 +340,7 @@ function startInternalInterval() {
     };
     currentTick = tick;
     clearInterval(timerInterval);
-    timerInterval = setInterval(tick, 250);
+    timerInterval = setInterval(tick, 100);
 }
 
 function updateDisplay() {

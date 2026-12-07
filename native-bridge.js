@@ -84,7 +84,11 @@ export function refreshWorkoutNotification(force = false) {
         title: info.title,
         text: info.text,
         label: countdown ? (countdown.paused ? `${countdown.label} (en pausa)` : countdown.label) : '',
-        countdownEndsAt: running ? countdown.endsAt : 0,
+        // El cronómetro de Android corta los decimales (1,4 s → 00:01) y el de la app
+        // redondea hacia arriba (1,4 s → 00:02). Se le suman 999 ms solo a la pantalla
+        // de la notificación para que los dos marquen siempre el mismo segundo.
+        // (Las alarmas siguen usando la hora exacta.)
+        countdownEndsAt: running ? countdown.endsAt + 999 : 0,
         // Pitido y vibración nativos al final de cada fase (descanso, preparación y ejercicio)
         alarms: running
             ? [countdown.kind === 'rest'
