@@ -69,14 +69,19 @@
         right: 8px;
     }
 
-    /* El botón de iniciar sesión es ancho: antes iba encima del logo y lo tapaba.
-       Ahora ocupa su propia fila, debajo del logo y las pestañas. */
-    #login-btn {
-        position: static;
+    /* Franja de inicio de sesión: en el móvil, texto arriba y botón grande a lo ancho */
+    .login-banner {
+        flex-direction: column;
+        gap: 8px;
+        padding: 12px;
+    }
+    .login-banner-text {
+        font-size: 0.85rem;
+    }
+    .login-banner-btn {
         width: 100%;
-        order: -1;
-        padding: 10px 12px;
-        font-size: 0.9rem;
+        padding: 14px 12px;
+        font-size: 1rem;
     }
 
     .weight-dashboard-grid {

@@ -144,7 +144,7 @@ function initialAvatar(name) {
 }
 
 export function updateAuthUI() {
-    const loginBtn = document.getElementById('login-btn');
+    const loginBtn = document.getElementById('login-banner') || document.getElementById('login-btn');
     const userProfile = document.getElementById('user-profile');
     const userAvatar = document.getElementById('user-avatar');
 

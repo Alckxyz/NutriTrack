@@ -425,3 +425,9 @@ export function initTimerUI() {
         if (timerUI) timerUI.classList.add('hidden');
     };
 }
+/** Quita el temporizador actual (p. ej. al cancelar una serie que había empezado el descanso). */
+export function cancelTimer() {
+    stopTimer();
+    const timerUI = document.getElementById('rest-timer-ui');
+    if (timerUI) timerUI.classList.add('hidden');
+}

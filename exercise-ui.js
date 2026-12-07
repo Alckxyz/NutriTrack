@@ -195,7 +195,11 @@ function attachExerciseEvents(card, routine) {
                             });
                         });
                     } else {
-                        import('./workout-logic.js').then(m => m.openSetEditor(routine.id, exId, idx));
+                        // Serie nueva: el descanso empieza ya, mientras se anotan los datos
+                        // (como en los ejercicios por tiempo). Si se edita una serie ya hecha, no.
+                        const alreadyDone = dot.classList.contains('done');
+                        import('./workout-logic.js').then(m => m.openSetEditor(routine.id, exId, idx,
+                            alreadyDone ? {} : { startRestNow: true, cancelRestOnCancel: true }));
                     }
                 } else {
                     // Sin entreno iniciado en esta rutina no se pueden marcar series

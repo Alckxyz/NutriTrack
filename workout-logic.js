@@ -35,7 +35,13 @@ export function initWorkoutLogic(refreshUI) {
     const saveSetBtn = document.getElementById('set-log-save-btn');
     const cancelSetBtn = document.getElementById('set-log-cancel-btn');
     saveSetBtn.onclick = () => saveCurrentSet(refreshUI);
-    cancelSetBtn.onclick = () => document.getElementById('set-log-popup').style.display = 'none';
+    cancelSetBtn.onclick = () => {
+        document.getElementById('set-log-popup').style.display = 'none';
+        if (_pendingSetInfo?.cancelRestOnCancel) {
+            _pendingSetInfo.cancelRestOnCancel = false;
+            import('./exercise-timer.js').then(m => m.cancelTimer());
+        }
+    };
 
     document.querySelectorAll('#set-log-popup .quick-adj').forEach(btn => {
         btn.onclick = () => {
@@ -173,6 +179,8 @@ export function openSetEditor(routineId, exerciseId, setIndex, options = {}) {
     if (options.startRestNow && _pendingSetInfo) {
         restStarted = startRestForSet(exIndex, setIndex);
         _pendingSetInfo.restStarted = restStarted;
+        // Ejercicio por repeticiones: si se cancela, la serie no se hizo y el descanso se quita
+        _pendingSetInfo.cancelRestOnCancel = restStarted && !!options.cancelRestOnCancel;
     }
     // Ejercicio por tiempo cortado antes: se propone el tiempo real aguantado
     if (options.actualSeconds > 0) {
