@@ -51,6 +51,7 @@ function initExerciseSettings(refreshUI) {
         settingsBtn.onclick = () => {
             if (timerCheck) timerCheck.checked = state.timerEnabled;
             if (volRange) { volRange.value = state.timerVolume ?? 80; showVolume(); }
+            if (vibrateCheck) vibrateCheck.checked = state.timerVibrate !== false;
             modal.style.display = 'block';
         };
     }
@@ -72,11 +73,34 @@ function initExerciseSettings(refreshUI) {
         volRange.onchange = () => {
             state.timerVolume = parseInt(volRange.value) || 0;
             saveState();
-            import('./exercise-timer.js').then(m => m.playBeep(state.timerVolume));
+            import('./native-bridge.js').then(n => n.refreshWorkoutNotification());
+            testSound(state.timerVolume);
         };
     }
     if (volTest) {
-        volTest.onclick = () => import('./exercise-timer.js').then(m => m.playBeep(parseInt(volRange?.value ?? 80)));
+        volTest.onclick = () => testSound(parseInt(volRange?.value ?? 80));
+    }
+
+    // App Android: en la app suena la alarma nativa (con vibración si está activada)
+    function testSound(volume) {
+        import('./native-bridge.js').then(n => {
+            if (!n.testNativeAlarm(volume, state.timerVibrate !== false)) {
+                import('./exercise-timer.js').then(m => m.playBeep(volume));
+            }
+        });
+    }
+
+    const vibrateRow = document.getElementById('timer-vibrate-row');
+    const vibrateCheck = document.getElementById('timer-vibrate-checkbox');
+    import('./native-bridge.js').then(n => {
+        if (vibrateRow && n.isNativeApp()) vibrateRow.classList.remove('hidden');
+    });
+    if (vibrateCheck) {
+        vibrateCheck.onchange = (e) => {
+            state.timerVibrate = e.target.checked;
+            saveState();
+            import('./native-bridge.js').then(n => n.refreshWorkoutNotification());
+        };
     }
 
     if (exportBtn) {

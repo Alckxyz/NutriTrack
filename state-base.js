@@ -32,6 +32,7 @@ export function createDefaultUserData() {
         visibleMicros: [], // Micronutrientes visibles en el resumen
         timerEnabled: true,
         timerVolume: 80, // Volumen del pitido del cronómetro (0-100)
+        timerVibrate: true, // App Android: vibrar con la alarma de fin de descanso
         goals: {
             calories: 0,
             protein: 0,

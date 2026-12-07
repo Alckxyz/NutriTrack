@@ -1,0 +1,120 @@
+// Puente con la app Android de NutriTrack.
+//
+// En el navegador no hace nada. Dentro de la app (Capacitor) usa los plugins nativos:
+// - WorkoutNotify: notificación con el ejercicio, la serie y un cronómetro en vivo,
+//   y la alarma de fin de descanso (suena aunque la app esté en segundo plano).
+// - NativeAuth: inicio de sesión con Google hecho por Android.
+
+import { state } from './state.js';
+
+/** Client ID web de Google del proyecto Firebase (para el inicio de sesión nativo). */
+export const GOOGLE_WEB_CLIENT_ID = '952573144282-mk6tt3j55j5opfdaj6tf9171g7kp58ve.apps.googleusercontent.com';
+
+export function isNativeApp() {
+    try {
+        return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    } catch (e) {
+        return false;
+    }
+}
+
+function plugin(name) {
+    if (!isNativeApp()) return null;
+    const cap = window.Capacitor;
+    if (cap.Plugins && cap.Plugins[name]) return cap.Plugins[name];
+    if (typeof cap.registerPlugin === 'function') return cap.registerPlugin(name);
+    return null;
+}
+
+// ---- Cuenta atrás actual (la informa el cronómetro de la web) ----
+// { kind: 'rest' | 'exercise', label, endsAt, paused, nextText }
+let countdown = null;
+
+/** El cronómetro empezó o cambió de fase. */
+export function setCountdown(info) {
+    countdown = info;
+    refreshWorkoutNotification();
+}
+
+/** El cronómetro terminó, se saltó o se cerró. */
+export function clearCountdown() {
+    countdown = null;
+    refreshWorkoutNotification();
+}
+
+/** Texto principal de la notificación según el entrenamiento en curso. */
+function describeWorkout() {
+    const w = state.activeWorkout;
+    if (!w || !Array.isArray(w.exercises) || w.exercises.length === 0) return null;
+    const exIdx = Math.min(w.currentExerciseIndex || 0, w.exercises.length - 1);
+    const ex = w.exercises[exIdx];
+    const totalSets = parseInt(ex?.targetSets) || 0;
+    const setNum = Math.min((w.currentSetIndex || 0) + 1, totalSets || 1);
+    return {
+        title: ex?.exerciseName || w.routineName || 'Entrenamiento',
+        text: totalSets
+            ? `Serie ${setNum} de ${totalSets} · Ejercicio ${exIdx + 1} de ${w.exercises.length}`
+            : (w.routineName || '')
+    };
+}
+
+let lastPayload = '';
+
+/** Muestra, actualiza o quita la notificación según el estado actual. */
+export function refreshWorkoutNotification() {
+    const notify = plugin('WorkoutNotify');
+    if (!notify) return;
+
+    const info = describeWorkout();
+    if (!info) {
+        countdown = null;
+        if (lastPayload !== 'stopped') {
+            lastPayload = 'stopped';
+            notify.stop().catch(() => {});
+        }
+        return;
+    }
+
+    const now = Date.now();
+    const running = countdown && !countdown.paused && countdown.endsAt > now;
+    const payload = {
+        title: info.title,
+        text: info.text,
+        label: countdown ? (countdown.paused ? `${countdown.label} (en pausa)` : countdown.label) : '',
+        countdownEndsAt: running ? countdown.endsAt : 0,
+        // La alarma nativa solo para el descanso (el ejercicio por tiempo ya pita en la web)
+        alarmAt: running && countdown.kind === 'rest' ? countdown.endsAt : 0,
+        alarmTitle: '⏱️ ¡Descanso terminado!',
+        alarmText: countdown?.nextText || `Siguiente: ${info.title}`,
+        volume: state.timerVolume ?? 80,
+        vibrate: state.timerVibrate !== false
+    };
+
+    const key = JSON.stringify(payload);
+    if (key === lastPayload) return;
+    lastPayload = key;
+    notify.update(payload).catch(err => console.warn('WorkoutNotify.update failed', err));
+}
+
+/** Botón "Probar" de Ajustes dentro de la app: suena como la alarma real. */
+export function testNativeAlarm(volume, vibrate) {
+    const notify = plugin('WorkoutNotify');
+    if (!notify) return false;
+    notify.testAlarm({ volume, vibrate }).catch(() => {});
+    return true;
+}
+
+// ---- Inicio de sesión con Google dentro de la app ----
+
+/** Devuelve el idToken de Google elegido en Android (o lanza error / 'cancelled'). */
+export async function nativeGoogleSignIn() {
+    const auth = plugin('NativeAuth');
+    if (!auth) throw new Error('NativeAuth no disponible');
+    const result = await auth.signIn({ webClientId: GOOGLE_WEB_CLIENT_ID });
+    return result.idToken;
+}
+
+export async function nativeGoogleSignOut() {
+    const auth = plugin('NativeAuth');
+    if (auth) await auth.signOut().catch(() => {});
+}

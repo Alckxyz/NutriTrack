@@ -1,5 +1,18 @@
 import { state } from './state.js';
 import { t } from './i18n.js';
+import * as Native from './native-bridge.js';
+
+/** App Android: informa a la notificación de la cuenta atrás actual. */
+function reportCountdown() {
+    if (!Native.isNativeApp() || !currentType) return;
+    const label = document.getElementById('timer-type-label')?.textContent || '';
+    Native.setCountdown({
+        kind: currentType === 'exercise' ? 'exercise' : 'rest',
+        label,
+        endsAt: Date.now() + Math.max(0, remainingSeconds) * 1000,
+        paused: isPaused
+    });
+}
 
 let timerInterval = null;
 let remainingSeconds = 0;
@@ -94,6 +107,7 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
         label.textContent = type === 'sets' ? t('timer_set_rest') : t('timer_ex_rest');
         updateDisplay();
         startInternalInterval();
+        reportCountdown();
     } else {
         // Temporizador de ejercicio con preparación previa
         const duration = typeof config === 'number' ? config : config.duration;
@@ -115,6 +129,7 @@ function stopTimer() {
     onTimerComplete = null;
     currentType = null;
     updatePopupRest();
+    if (Native.isNativeApp()) Native.clearCountdown();
 }
 
 async function runExerciseSequence(duration, mode, label, runId, prep = 10) {
@@ -154,6 +169,7 @@ function countdown(seconds) {
     return new Promise((resolve) => {
         remainingSeconds = seconds;
         updateDisplay();
+        reportCountdown();
         
         skipResolver = () => {
             clearInterval(timerInterval);
@@ -197,9 +213,17 @@ function updateDisplay() {
     updatePopupRest();
 }
 
-function finishTimer() {
+/** @param {boolean} natural true si el tiempo llegó a cero; false si se saltó */
+function finishTimer(natural = true) {
     clearInterval(timerInterval);
-    playBeep();
+    const isRest = currentType === 'sets' || currentType === 'exercises';
+    if (Native.isNativeApp() && isRest && natural) {
+        // En la app, el fin del descanso lo hace sonar la alarma nativa (con volumen y
+        // vibración de Ajustes). No se cancela aquí para no adelantarse a ella.
+    } else {
+        playBeep();
+        if (Native.isNativeApp()) Native.clearCountdown();
+    }
     updatePopupRest(true);
     if (onTimerComplete) {
         onTimerComplete();
@@ -223,6 +247,7 @@ export function initTimerUI() {
         isPaused = !isPaused;
         toggleBtn.textContent = isPaused ? '▶' : '⏸';
         updatePopupRest();
+        reportCountdown(); // en pausa no corre el cronómetro de la notificación ni la alarma
     };
 
     if (skipBtn) {
@@ -230,7 +255,7 @@ export function initTimerUI() {
             if (skipResolver) {
                 skipResolver();
             } else if (remainingSeconds > 0) {
-                finishTimer();
+                finishTimer(false);
             }
         };
     }

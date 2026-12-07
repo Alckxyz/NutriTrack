@@ -28,6 +28,14 @@ export const exerciseSettingsModals = `
                         <button id="timer-volume-test" class="secondary-btn" type="button" style="padding: 6px 10px;" data-t="timer_volume_test">Probar</button>
                     </div>
                 </div>
+                <!-- Solo en la app Android -->
+                <div id="timer-vibrate-row" class="form-group hidden" style="display: flex; justify-content: space-between; align-items: center; background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+                    <label data-t="timer_vibrate_label" style="margin-bottom: 0;">Vibrar con la alarma de descanso</label>
+                    <label class="switch">
+                        <input type="checkbox" id="timer-vibrate-checkbox">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
             </div>
 
             <div class="settings-section">

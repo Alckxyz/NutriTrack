@@ -94,6 +94,7 @@ export const saveState = async (callback) => {
         visibleMicros: state.visibleMicros || [],
         timerEnabled: state.timerEnabled,
         timerVolume: state.timerVolume ?? 80,
+        timerVibrate: state.timerVibrate !== false,
         selectedRoutineId: state.selectedRoutineId || null,
         lastFinishedRoutineId: state.lastFinishedRoutineId || null,
         exercisePlans: state.exercisePlans || [],
@@ -114,6 +115,8 @@ export const saveState = async (callback) => {
  * Así sobrevive a una recarga de la página o al cambio de dispositivo.
  */
 export async function persistActiveWorkout() {
+    // App Android: la notificación del entrenamiento sigue al estado actual
+    import('./native-bridge.js').then(m => m.refreshWorkoutNotification()).catch(() => {});
     if (!state.user) return;
     const userDocRef = FB.doc(FB.db, 'users', state.user.uid);
     const value = state.activeWorkout ? state.activeWorkout : FB.deleteField();
@@ -157,6 +160,7 @@ export async function loadUserData(user, refreshUI) {
                 state.activeWorkout = data.activeWorkout;
                 state.expandedRoutines.add(data.activeWorkout.routineId); // mostrar sus series
                 showToast("🏋️ Se recuperó tu entrenamiento en curso");
+                import('./native-bridge.js').then(m => m.refreshWorkoutNotification()).catch(() => {});
             }
             markUserDocReady();
         }
@@ -181,6 +185,7 @@ export async function loadUserData(user, refreshUI) {
             state.visibleMicros = data.visibleMicros || [];
             state.timerEnabled = data.timerEnabled !== undefined ? data.timerEnabled : true;
             state.timerVolume = typeof data.timerVolume === 'number' ? data.timerVolume : 80;
+            state.timerVibrate = data.timerVibrate !== false;
             state.selectedRoutineId = data.selectedRoutineId || null;
             state.lastFinishedRoutineId = data.lastFinishedRoutineId || null;
             state.exercisePlans = data.exercisePlans || [{ id: 'ep1', name: 'Plan Principal' }];

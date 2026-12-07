@@ -2,6 +2,7 @@ import * as FB from './firebase-config.js';
 import { state, loadUserData } from './state.js';
 import * as Device from './device-security.js';
 import * as SecurityUI from './security-ui.js';
+import * as Native from './native-bridge.js';
 
 let stopDeviceWatch = null;
 let authRun = 0; // evita que una comprobación vieja actúe tras cambiar de usuario
@@ -100,9 +101,18 @@ async function openApp(user, refreshUI, run) {
 
 export async function login() {
     try {
-        await FB.signInWithPopup(FB.auth, FB.provider);
+        if (Native.isNativeApp()) {
+            // Dentro de la app Android: Google bloquea la ventana emergente, así que
+            // la cuenta se elige con Android y se le pasa la sesión a Firebase
+            const idToken = await Native.nativeGoogleSignIn();
+            await FB.signInWithCredential(FB.auth, FB.GoogleAuthProvider.credential(idToken));
+        } else {
+            await FB.signInWithPopup(FB.auth, FB.provider);
+        }
     } catch (error) {
+        if (error && (error.code === 'CANCELLED' || error.message === 'cancelled')) return;
         console.error("Login failed:", error);
+        if (Native.isNativeApp()) alert("No se pudo iniciar sesión: " + (error?.message || error));
     }
 }
 
@@ -113,6 +123,10 @@ export async function logout() {
     if (user) await Device.removeThisDevice(user.uid);
     // onAuthStateChanged se encarga de limpiar el estado y refrescar la UI
     await FB.signOut(FB.auth);
+    if (Native.isNativeApp()) {
+        await Native.nativeGoogleSignOut(); // que al volver a entrar se pueda elegir otra cuenta
+        Native.refreshWorkoutNotification();
+    }
 }
 
 export function openDevices() {

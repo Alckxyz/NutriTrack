@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getFirestore, collection, collectionGroup, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDoc, getDocs, deleteField, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAIMqVAtds5BZvOWE5MMGg_eOf7ML5y9BU",
@@ -20,6 +20,6 @@ const provider = new GoogleAuthProvider();
 
 export { 
     db, auth, provider, 
-    signInWithPopup, signOut, onAuthStateChanged, 
+    GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, 
     collection, collectionGroup, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDoc, getDocs, deleteField, serverTimestamp, Timestamp
 };

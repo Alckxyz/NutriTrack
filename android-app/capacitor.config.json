@@ -1,0 +1,12 @@
+{
+  "appId": "com.alckxyz.nutritrack",
+  "appName": "NutriTrack",
+  "webDir": "www",
+  "server": {
+    "url": "https://alckxyz.github.io/NutriTrack/",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#121212"
+  }
+}
