@@ -44,7 +44,15 @@ export const routineModals = `
             <span class="close-btn">&times;</span>
             <h2 data-t="manage_exercises_title">Mis Ejercicios</h2>
             <p data-t="manage_exercises_hint" style="font-size: 0.8rem; color: var(--text-light); margin: 0.5rem 0;">Al borrar un ejercicio se quita de todas tus rutinas y se elimina todo su historial de progresión. No se puede deshacer.</p>
-            <input type="text" id="manage-exercises-search" data-t-placeholder="search_exercise_placeholder" placeholder="Buscar ejercicio..." style="width: 100%; margin-bottom: 0.5rem;">
+            <div style="display: flex; gap: 8px; margin-bottom: 0.5rem;">
+                <input type="text" id="manage-exercises-search" data-t-placeholder="search_exercise_placeholder" placeholder="Buscar ejercicio..." style="flex: 1; min-width: 0;">
+                <select id="manage-exercises-sort" class="settings-select" style="width: auto; padding: 6px 8px;" title="Ordenar">
+                    <option value="name" data-t="sort_name">Nombre (A-Z)</option>
+                    <option value="created_desc" data-t="sort_created_desc">Más recientes</option>
+                    <option value="created_asc" data-t="sort_created_asc">Más antiguos</option>
+                    <option value="modified" data-t="sort_modified">Última modificación</option>
+                </select>
+            </div>
             <div id="manage-exercises-list" class="library-list" style="margin: 0.5rem 0 1rem 0; max-height: 400px; overflow-y: auto;">
                 <!-- Lista de ejercicios -->
             </div>

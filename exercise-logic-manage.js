@@ -51,8 +51,15 @@ async function scanLeftoverExercises() {
 function collectExercises() {
     const groups = new Map();
     const getGroup = (gid, name) => {
-        if (!groups.has(gid)) groups.set(gid, { gid, name, routines: [], instances: [], logCount: 0, leftoverCount: 0 });
+        if (!groups.has(gid)) groups.set(gid, { gid, name, routines: [], instances: [], logCount: 0, leftoverCount: 0, createdMs: 0, modifiedMs: 0 });
         return groups.get(gid);
+    };
+    // Fecha de creación: la más antigua. Última modificación: la más reciente.
+    const noteDates = (g, created, modified) => {
+        const c = Utils.toMillis(created);
+        const m = Math.max(Utils.toMillis(modified), c);
+        if (c > 0 && (g.createdMs === 0 || c < g.createdMs)) g.createdMs = c;
+        if (m > g.modifiedMs) g.modifiedMs = m;
     };
 
     state.routines.forEach(routine => {
@@ -60,6 +67,7 @@ function collectExercises() {
             const g = getGroup(groupIdOf(ex), ex.name);
             g.name = ex.name || g.name; // el nombre actual de la rutina manda
             g.instances.push({ routineId: routine.id, exerciseId: ex.id });
+            noteDates(g, ex.createdAt, ex.updatedAt);
             if (!g.routines.includes(routine.name)) g.routines.push(routine.name || 'Rutina');
         });
     });
@@ -68,6 +76,7 @@ function collectExercises() {
         const g = getGroup(groupIdOf(ex), ex.name || 'Ejercicio');
         g.instances.push({ routineId: ex.routineId, exerciseId: ex.id });
         g.leftoverCount++;
+        noteDates(g, ex.createdAt, ex.updatedAt);
     });
 
     state.workoutLogs.forEach(log => {
@@ -78,11 +87,43 @@ function collectExercises() {
             seen.add(gid);
             const g = getGroup(gid, ex.exerciseName || 'Ejercicio');
             g.logCount++;
+            // Un entrenamiento también cuenta como modificación (cambia su progresión)
+            noteDates(g, log.createdAt, log.createdAt);
         });
     });
 
-    return Array.from(groups.values())
-        .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+    return Array.from(groups.values());
+}
+
+// ---- Orden de la lista ----
+const SORT_KEY = 'nutritrack-exercises-sort';
+const SORT_OPTIONS = ['name', 'created_desc', 'created_asc', 'modified'];
+
+function getSortMode() {
+    try {
+        const saved = localStorage.getItem(SORT_KEY);
+        if (SORT_OPTIONS.includes(saved)) return saved;
+    } catch (e) { /* sin almacenamiento: orden por defecto */ }
+    return 'name';
+}
+
+function setSortMode(mode) {
+    try { localStorage.setItem(SORT_KEY, mode); } catch (e) { /* no pasa nada */ }
+}
+
+function sortExercises(list, mode) {
+    const byName = (a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
+    const sorted = [...list];
+    if (mode === 'created_desc') sorted.sort((a, b) => (b.createdMs - a.createdMs) || byName(a, b));
+    else if (mode === 'created_asc') sorted.sort((a, b) => ((a.createdMs || Infinity) - (b.createdMs || Infinity)) || byName(a, b));
+    else if (mode === 'modified') sorted.sort((a, b) => (b.modifiedMs - a.modifiedMs) || byName(a, b));
+    else sorted.sort(byName);
+    return sorted;
+}
+
+function formatDate(ms) {
+    if (!ms) return '—';
+    return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 export function openManageExercisesModal(refreshUI) {
@@ -92,6 +133,14 @@ export function openManageExercisesModal(refreshUI) {
     if (search) {
         search.value = '';
         search.oninput = () => renderManageExercisesList(refreshUI);
+    }
+    const sortSelect = document.getElementById('manage-exercises-sort');
+    if (sortSelect) {
+        sortSelect.value = getSortMode();
+        sortSelect.onchange = () => {
+            setSortMode(sortSelect.value);
+            renderManageExercisesList(refreshUI);
+        };
     }
     modal.style.display = 'block';
     leftoversScanned = false;
@@ -106,7 +155,11 @@ export function renderManageExercisesList(refreshUI) {
     if (!list) return;
     const filter = (document.getElementById('manage-exercises-search')?.value || '').trim().toLowerCase();
 
-    const exercises = collectExercises().filter(g => !filter || (g.name || '').toLowerCase().includes(filter));
+    const sortMode = document.getElementById('manage-exercises-sort')?.value || getSortMode();
+    const exercises = sortExercises(
+        collectExercises().filter(g => !filter || (g.name || '').toLowerCase().includes(filter)),
+        sortMode
+    );
     list.innerHTML = '';
 
     if (!leftoversScanned) {
@@ -127,14 +180,26 @@ export function renderManageExercisesList(refreshUI) {
             ? `${t('in_routines')}: ${g.routines.map(r => Utils.escapeHtml(r)).join(', ')}`
             : `<span style="color:#ffb74d;">${g.leftoverCount > 0 ? t('in_deleted_routine') : t('only_history')}</span>`;
         const history = `${g.logCount} ${g.logCount === 1 ? t('workout_singular') : t('workout_plural')}`;
+        // Indicador de uso: verde si está en alguna rutina, gris si no
+        const inUse = g.routines.length > 0;
+        const badge = inUse
+            ? `<span style="font-size: 0.65rem; font-weight: bold; color: #81c784; background: rgba(129,199,132,0.15); border: 1px solid rgba(129,199,132,0.4); padding: 1px 6px; border-radius: 10px; white-space: nowrap;">● ${t('exercise_in_use')}</span>`
+            : `<span style="font-size: 0.65rem; font-weight: bold; color: var(--text-light); background: rgba(255,255,255,0.05); border: 1px solid var(--border); padding: 1px 6px; border-radius: 10px; white-space: nowrap;">○ ${t('exercise_not_in_use')}</span>`;
+        // La fecha mostrada depende del orden elegido
+        const dateLine = sortMode === 'modified'
+            ? `${t('modified_on')}: ${formatDate(g.modifiedMs)}`
+            : `${t('created_on')}: ${formatDate(g.createdMs)}`;
 
         const item = document.createElement('div');
         item.className = 'library-item';
         item.innerHTML = `
             <div class="library-item-info" style="flex: 1; min-width: 0;">
-                <strong>${Utils.escapeHtml(g.name || 'Ejercicio')}</strong><br>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <strong>${Utils.escapeHtml(g.name || 'Ejercicio')}</strong>
+                    ${badge}
+                </div>
                 <small style="color:var(--text-light);">${where}</small><br>
-                <small style="color:var(--text-light);">📈 ${history}</small>
+                <small style="color:var(--text-light);">📈 ${history} · 📅 ${dateLine}</small>
             </div>
             <div class="library-item-actions">
                 <button class="delete-btn" style="padding: 4px 8px;" title="${t('delete_btn')}">🗑️</button>
