@@ -68,7 +68,12 @@ function initExerciseSettings(refreshUI) {
     const volRange = document.getElementById('timer-volume-range');
     const volValue = document.getElementById('timer-volume-value');
     const volTest = document.getElementById('timer-volume-test');
-    const showVolume = () => { if (volValue && volRange) volValue.textContent = volRange.value + '%'; };
+    // Muestra el porcentaje y pinta la parte llena de la barra hasta el valor exacto
+    const showVolume = () => {
+        if (!volRange) return;
+        if (volValue) volValue.textContent = volRange.value + '%';
+        volRange.style.setProperty('--fill', volRange.value + '%');
+    };
     if (volRange) {
         volRange.oninput = showVolume;
         volRange.onchange = () => {

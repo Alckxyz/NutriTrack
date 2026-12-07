@@ -517,3 +517,41 @@ input:checked + .slider:before {
     opacity: 0.45;
     cursor: not-allowed;
 }
+
+/* Barra de volumen: la parte verde llega justo hasta el valor (0% = toda gris, 100% = toda verde).
+   La barra nativa del navegador dejaba trozos blancos en los extremos. */
+/* (con .form-group delante para ganarle a la regla general de las casillas del formulario) */
+.volume-range,
+.form-group input.volume-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, var(--primary) 0%, var(--primary) var(--fill, 0%), var(--border-strong) var(--fill, 0%), var(--border-strong) 100%);
+    outline: none;
+    cursor: pointer;
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+.volume-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid var(--primary);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.volume-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid var(--primary);
+}
+.volume-range::-moz-range-track {
+    background: transparent;
+    border: none;
+}

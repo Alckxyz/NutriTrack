@@ -23,7 +23,7 @@ export const exerciseSettingsModals = `
                     </label>
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span>🔈</span>
-                        <input type="range" id="timer-volume-range" min="0" max="100" step="5" value="80" style="flex: 1; accent-color: var(--primary);">
+                        <input type="range" id="timer-volume-range" class="volume-range" min="0" max="100" step="5" value="80" style="flex: 1; --fill: 80%;">
                         <span>🔊</span>
                         <button id="timer-volume-test" class="secondary-btn" type="button" style="padding: 6px 10px;" data-t="timer_volume_test">Probar</button>
                     </div>
