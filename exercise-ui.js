@@ -47,7 +47,7 @@ export function renderRoutines() {
                 <h3 class="routine-name-editable" style="cursor: pointer;" data-placeholder="${t('untitled_routine')}">${escapeHtml(routine.name || t('untitled_routine'))}</h3>
             </div>
             <div class="meal-header-actions">
-                <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:black; border:none; padding:4px 10px;">${t('start_workout')}</button>
+                <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:#fff; border:none; padding:4px 10px;">${t('start_workout')}</button>
                 <button class="edit-btn-mini review-workout-trigger hidden" title="Revisar o descartar la sesión">📋</button>
                 <button class="edit-btn-mini edit-routine-trigger" title="${t('edit_btn')}">✏️</button>
                 <button class="edit-btn-mini reset-routine-series" title="${t('reset_series')}">🔄</button>
@@ -131,7 +131,7 @@ function attachRoutineEvents(card, routine) {
     } else {
         workoutBtn.textContent = t('start_workout');
         workoutBtn.style.background = 'var(--primary)';
-        workoutBtn.style.color = '';
+        workoutBtn.style.color = '#fff';
     }
 
     workoutBtn.onclick = () => {

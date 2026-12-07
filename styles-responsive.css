@@ -59,7 +59,7 @@
 
     .nav-btn.active {
         background: var(--primary);
-        color: #000;
+        color: #fff;
     }
 
     #login-btn, #user-profile {

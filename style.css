@@ -373,7 +373,7 @@ main {
 .series-dot.done {
     background: var(--primary);
     border-color: var(--primary);
-    color: #111;
+    color: #fff;
 }
 
 .exercise-item.completed {
