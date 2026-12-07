@@ -131,7 +131,7 @@
 
 .edit-btn-mini:hover {
     background: var(--secondary);
-    color: white;
+    color: var(--on-secondary);
 }
 
 .meal-footer {

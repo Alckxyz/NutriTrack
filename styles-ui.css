@@ -31,7 +31,7 @@ button {
 
 .add-btn {
     background: var(--secondary);
-    color: white;
+    color: var(--on-secondary);
 }
 
 .add-mini-btn {

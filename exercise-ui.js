@@ -125,11 +125,13 @@ function attachRoutineEvents(card, routine) {
             workoutBtn.disabled = false;
         }
         workoutBtn.style.background = 'var(--secondary)';
+        workoutBtn.style.color = 'var(--on-secondary)';
         card.querySelector('.review-workout-trigger').classList.remove('hidden');
         highlightActiveSet(card);
     } else {
         workoutBtn.textContent = t('start_workout');
         workoutBtn.style.background = 'var(--primary)';
+        workoutBtn.style.color = '';
     }
 
     workoutBtn.onclick = () => {

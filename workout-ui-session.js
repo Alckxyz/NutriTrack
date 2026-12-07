@@ -210,9 +210,11 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
     if (isLastEx && isLastSet) {
         saveBtn.textContent = t('finish_workout_now');
         saveBtn.style.background = 'var(--secondary)';
+        saveBtn.style.color = 'var(--on-secondary)';
     } else {
         saveBtn.textContent = t('save_and_continue');
         saveBtn.style.background = 'var(--primary)';
+        saveBtn.style.color = '';
     }
 
     popup.style.display = 'block';

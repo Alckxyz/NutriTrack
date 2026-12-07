@@ -1,11 +1,12 @@
 :root {
     /* Tema "Bosque": degradado verde arriba que baja a negro, tarjetas casi negras,
-       verde sobrio en los detalles y dorado suave */
+       verde sobrio en los detalles y blanco como color secundario */
     --primary: #3d9a5f;
     --primary-dark: #2f7a4b;
     --primary-rgb: 61, 154, 95;
-    --secondary: #c9a548;
-    --secondary-rgb: 201, 165, 72;
+    --secondary: #e8ebe9;
+    --secondary-rgb: 232, 235, 233;
+    --on-secondary: #111312; /* texto sobre fondo secundario (blanco) */
     --bg: #080909;
     --bg-gradient: linear-gradient(180deg, #102419 0%, #0b120e 40%, #080909 100%);
     --card-bg: rgba(17, 18, 18, 0.95);
@@ -242,7 +243,7 @@ main {
 
 .routine-select-box.finished::after {
     content: '✓';
-    color: white;
+    color: var(--on-secondary);
     font-size: 14px;
     position: absolute;
     top: 50%;
