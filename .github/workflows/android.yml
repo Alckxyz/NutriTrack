@@ -37,7 +37,15 @@ jobs:
         with:
           node-version: '24'
 
-      - uses: android-actions/setup-android@v3
+      # El servidor de GitHub ya trae el SDK de Android: solo se aceptan sus licencias
+      # para que Gradle pueda descargar la versión de Android que haga falta
+      - name: Preparar SDK de Android
+        working-directory: .
+        run: |
+          echo "SDK en: $ANDROID_HOME"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(ls -d $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)"; fi
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
 
       - name: Instalar Capacitor
         run: npm ci
