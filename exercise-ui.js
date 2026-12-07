@@ -7,6 +7,52 @@ import { getExerciseItemHTML } from './exercise-ui-components.js';
 import { escapeHtml } from './utils.js';
 import * as Utils from './utils.js';
 
+// Modo «Cambiar orden de las rutinas»: solo así se pueden mover (antes con ☰, y se movían por error)
+let routinesReorderMode = false;
+let routinesPendingOrder = null; // orden mientras se arrastra (por si la lista se redibuja)
+let routinesOriginalOrder = [];
+
+function setupRoutinesReorder(routinesOfPlan) {
+    const btn = document.getElementById('reorder-routines-btn');
+    const bar = document.getElementById('routines-reorder-bar');
+    const saveBtn = document.getElementById('routines-reorder-save-btn');
+    const cancelBtn = document.getElementById('routines-reorder-cancel-btn');
+    if (!btn || !bar) return;
+
+    btn.classList.toggle('hidden', routinesReorderMode || routinesOfPlan.length < 2);
+    bar.classList.toggle('hidden', !routinesReorderMode);
+
+    btn.onclick = () => {
+        routinesReorderMode = true;
+        routinesOriginalOrder = routinesOfPlan.map(r => r.id);
+        routinesPendingOrder = [...routinesOriginalOrder];
+        renderRoutines();
+    };
+    cancelBtn.onclick = () => {
+        routinesReorderMode = false;
+        routinesPendingOrder = null;
+        renderRoutines();
+    };
+    saveBtn.onclick = async () => {
+        const orderedIds = routinesPendingOrder || [];
+        const changed = orderedIds.join() !== routinesOriginalOrder.join();
+        routinesReorderMode = false;
+        routinesPendingOrder = null;
+        if (changed) {
+            // Se aplica ya en pantalla y luego se guarda
+            const pos = new Map(orderedIds.map((id, i) => [id, i]));
+            const others = state.routines.filter(r => !pos.has(r.id));
+            const moved = state.routines.filter(r => pos.has(r.id)).sort((a, b) => pos.get(a.id) - pos.get(b.id));
+            state.routines.splice(0, state.routines.length, ...others, ...moved);
+            renderRoutines();
+            await Logic.reorderRoutines(orderedIds);
+            Utils.showToast('✅ Orden guardado');
+        } else {
+            renderRoutines();
+        }
+    };
+}
+
 export function renderRoutines() {
     const list = document.getElementById('routines-list');
     const expandedRoutines = state.expandedRoutines;
@@ -17,9 +63,15 @@ export function renderRoutines() {
 
     updatePlanSelector(planSelect, managePlansBtn, renderRoutines);
 
-    const routinesOfPlan = state.routines.filter(r => 
+    let routinesOfPlan = state.routines.filter(r => 
         r.planId === state.currentExercisePlanId || (!r.planId && state.currentExercisePlanId === 'ep1')
     );
+    if (routinesReorderMode && routinesPendingOrder) {
+        const pos = new Map(routinesPendingOrder.map((id, i) => [id, i]));
+        routinesOfPlan = [...routinesOfPlan].sort((a, b) => (pos.get(a.id) ?? 999) - (pos.get(b.id) ?? 999));
+    }
+    setupRoutinesReorder(routinesOfPlan);
+    list.classList.toggle('reordering', routinesReorderMode);
 
     updateRoutineSelector(routineSelect, routinesOfPlan, renderRoutines);
 
@@ -55,7 +107,6 @@ export function renderRoutines() {
                 <button class="edit-btn-mini edit-routine-trigger" title="${t('edit_btn')}">✏️</button>
                 <button class="edit-btn-mini reset-routine-series" title="${t('reset_series')}">🔄</button>
 
-                <span class="drag-handle" title="Reordenar rutinas">☰</span>
             </div>
         </div>
         <div class="exercise-items">${(routine.exercises || []).map(ex => getExerciseItemHTML(ex, routine, state)).join('')}</div>
@@ -70,13 +121,21 @@ export function renderRoutines() {
     // Destruye el Sortable anterior: si no, se acumula uno por cada render
     const existingSortable = Sortable.get(list);
     if (existingSortable) existingSortable.destroy();
-    new Sortable(list, {
-        animation: 150, handle: '.drag-handle',
-        onEnd: () => {
-            const orderedIds = Array.from(list.children).map(item => item.dataset.id);
-            Logic.reorderRoutines(orderedIds);
-        }
-    });
+    // Solo se puede arrastrar en el modo «Cambiar orden de las rutinas»; se toca la
+    // rutina en cualquier parte (en el móvil, mantener pulsado un instante)
+    if (routinesReorderMode) {
+        new Sortable(list, {
+            animation: 150,
+            delay: 150,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
+            ghostClass: 'reorder-ghost',
+            chosenClass: 'reorder-chosen',
+            onEnd: () => {
+                routinesPendingOrder = Array.from(list.children).map(item => item.dataset.id).filter(Boolean);
+            }
+        });
+    }
 }
 
 function attachRoutineEvents(card, routine) {
@@ -95,6 +154,7 @@ function attachRoutineEvents(card, routine) {
     header.onclick = (e) => {
         // Prevent toggling if user clicks an action button, drag handle, or editable name
         // We also allow the select circle to handle its own selection logic
+        if (routinesReorderMode) return; // mientras se ordena, las rutinas no se abren ni se cierran
         if (e.target.closest('button, .drag-handle, .routine-name-editable, .routine-select-wrap')) return;
         
         e.stopPropagation();

@@ -331,3 +331,51 @@ button {
     font-weight: bold;
     border-radius: 8px;
 }
+
+/* Modo «Cambiar orden de las rutinas» */
+.routines-reorder-bar {
+    border: 2px dashed var(--primary);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 1rem;
+    text-align: center;
+}
+.routines-reorder-bar.hidden { display: none; }
+.routines-reorder-hint {
+    font-size: 0.85rem;
+    color: var(--primary);
+    margin-bottom: 8px;
+}
+.routines-reorder-actions {
+    display: flex;
+    gap: 10px;
+}
+.routines-reorder-actions button { flex: 1; padding: 10px; }
+.routines-reorder-actions .primary-btn { flex: 2; }
+#reorder-routines-btn.hidden { display: none; }
+/* Mientras se ordena: rutinas compactas, solo el nombre, sin botones ni ejercicios */
+.routines-list.reordering .routine-card {
+    margin-bottom: 0.6rem !important;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+    outline: 1px dashed var(--primary-dark);
+}
+.routines-list.reordering .exercise-items,
+.routines-list.reordering .meal-footer,
+.routines-list.reordering .meal-header-actions,
+.routines-list.reordering .routine-toggle-icon {
+    display: none !important;
+}
+.routines-list.reordering .routine-header::after {
+    content: '↕';
+    color: var(--primary);
+    font-size: 1.2rem;
+    padding-left: 8px;
+}
+.routines-list.reordering .routine-select-wrap,
+.routines-list.reordering .routine-name-editable {
+    pointer-events: none;
+}
+.routines-list .reorder-ghost { opacity: 0.4; }
+.routines-list .reorder-chosen { background: rgba(61, 154, 95, 0.2); }
