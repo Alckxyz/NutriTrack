@@ -41,11 +41,13 @@ export function renderRoutines() {
         <div class="routine-header">
             <div class="routine-selector-container">
                 <span class="routine-toggle-icon">▼</span>
-                <div class="routine-select-box ${isSelected ? 'active' : ''} ${isLastFinished ? 'finished' : ''}" title="${isSelected ? 'Próxima rutina' : 'Elegir como próxima rutina'}"></div>
+                <div class="routine-select-wrap" title="${isSelected ? 'Próxima rutina' : 'Elegir como próxima rutina'}">
+                    <div class="routine-select-box ${isSelected ? 'active' : ''} ${isLastFinished ? 'finished' : ''}"></div>
+                    ${isSelected ? '<span class="next-routine-badge">Próxima</span>' : ''}
+                </div>
             </div>
             <div class="routine-title-group" style="flex: 1;">
                 <h3 class="routine-name-editable" style="cursor: pointer;" data-placeholder="${t('untitled_routine')}">${escapeHtml(routine.name || t('untitled_routine'))}</h3>
-                ${isSelected ? '<span class="next-routine-badge">▶ Próxima rutina</span>' : ''}
             </div>
             <div class="meal-header-actions">
                 <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:#fff; border:none; padding:4px 10px;">${t('start_workout')}</button>
@@ -93,7 +95,7 @@ function attachRoutineEvents(card, routine) {
     header.onclick = (e) => {
         // Prevent toggling if user clicks an action button, drag handle, or editable name
         // We also allow the select circle to handle its own selection logic
-        if (e.target.closest('button, .drag-handle, .routine-name-editable, .routine-select-box')) return;
+        if (e.target.closest('button, .drag-handle, .routine-name-editable, .routine-select-wrap')) return;
         
         e.stopPropagation();
         if (expandedRoutines.has(routine.id)) {
@@ -106,7 +108,8 @@ function attachRoutineEvents(card, routine) {
     };
 
     // Selection logic only when clicking the selector circle
-    const selectBox = card.querySelector('.routine-select-box');
+    // El círculo y su etiqueta "Próxima" funcionan como un solo botón
+    const selectBox = card.querySelector('.routine-select-wrap');
     selectBox.onclick = (e) => {
         e.stopPropagation();
         if (state.selectedRoutineId === routine.id) {
