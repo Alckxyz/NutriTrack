@@ -27,7 +27,9 @@ function plugin(name) {
 }
 
 // ---- Cuenta atrás actual (la informa el cronómetro de la web) ----
-// { kind: 'rest' | 'exercise', label, endsAt, paused, nextText }
+// { kind: 'rest' | 'exercise', label, endsAt, paused, nextText, upcoming }
+// upcoming: horas (ms) en que terminan las fases siguientes del mismo ejercicio
+// (preparación del otro lado, segundo lado...), para que suenen aunque la app esté en segundo plano
 let countdown = null;
 
 /** El cronómetro empezó o cambió de fase. */
@@ -82,8 +84,11 @@ export function refreshWorkoutNotification() {
         text: info.text,
         label: countdown ? (countdown.paused ? `${countdown.label} (en pausa)` : countdown.label) : '',
         countdownEndsAt: running ? countdown.endsAt : 0,
-        // La alarma nativa solo para el descanso (el ejercicio por tiempo ya pita en la web)
-        alarmAt: running && countdown.kind === 'rest' ? countdown.endsAt : 0,
+        // Pitido y vibración nativos al final de cada fase (descanso, preparación y ejercicio)
+        alarms: running
+            ? [{ at: countdown.endsAt, kind: countdown.kind === 'rest' ? 'rest' : 'phase' },
+               ...(countdown.upcoming || []).map(at => ({ at, kind: 'phase' }))]
+            : [],
         alarmTitle: '⏱️ ¡Descanso terminado!',
         alarmText: countdown?.nextText || `Siguiente: ${info.title}`,
         volume: state.timerVolume ?? 80,

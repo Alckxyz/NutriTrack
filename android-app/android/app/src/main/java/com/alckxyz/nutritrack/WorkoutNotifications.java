@@ -13,6 +13,10 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import androidx.core.app.NotificationCompat;
 
 /**
@@ -29,7 +33,6 @@ public class WorkoutNotifications {
     static final long[] VIBRATION_PATTERN = {0, 500, 250, 500, 250, 500};
     static final int ID_STATUS = 1001;
     static final int ID_ALARM = 1002;
-    static final int REQUEST_ALARM = 2001;
     static final String PREFS = "workout_notify";
 
     static void createChannels(Context ctx) {
@@ -132,7 +135,7 @@ public class WorkoutNotifications {
     }
 
     static void cancelAll(Context ctx) {
-        cancelAlarm(ctx);
+        cancelAlarms(ctx);
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) {
             nm.cancel(ID_STATUS);
@@ -145,35 +148,110 @@ public class WorkoutNotifications {
         if (nm != null) nm.cancel(ID_ALARM);
     }
 
-    static PendingIntent alarmPendingIntent(Context ctx, String title, String text, int volume, boolean vibrate) {
+    // ---- Alarmas (fin de preparación, de ejercicio y de descanso) ----
+
+    /** Una alarma programada: hora y tipo ("rest" o "phase"). */
+    static class AlarmSpec {
+        final long at;
+        final String kind;
+        AlarmSpec(long at, String kind) { this.at = at; this.kind = kind; }
+    }
+
+    /** Código único por hora de la alarma (así se pueden tener varias a la vez). */
+    private static int requestCode(long at) {
+        return (int) ((at / 10) % 1_000_000_000L);
+    }
+
+    private static PendingIntent alarmIntent(Context ctx, long at, String kind, String title, String text,
+                                             int volume, boolean vibrate, int flags) {
         Intent intent = new Intent(ctx, RestAlarmReceiver.class);
+        intent.putExtra("at", at);
+        intent.putExtra("kind", kind);
         intent.putExtra("title", title);
         intent.putExtra("text", text);
         intent.putExtra("volume", volume);
         intent.putExtra("vibrate", vibrate);
-        return PendingIntent.getBroadcast(ctx, REQUEST_ALARM, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getBroadcast(ctx, requestCode(at), intent, flags | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Programa la alarma de fin de descanso (suena aunque la app esté cerrada o la pantalla apagada). */
-    static void scheduleAlarm(Context ctx, long at, String title, String text, int volume, boolean vibrate) {
+    private static Set<String> storedAlarms(Context ctx) {
+        return new HashSet<>(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getStringSet("alarms", new HashSet<>()));
+    }
+
+    private static void saveAlarms(Context ctx, Set<String> alarms) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet("alarms", alarms).apply();
+    }
+
+    private static void cancelOne(Context ctx, long at) {
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
-        if (am == null) return;
-        PendingIntent pi = alarmPendingIntent(ctx, title, text, volume, vibrate);
-        am.cancel(pi);
-        boolean exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
-        try {
-            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
-        } catch (SecurityException e) {
-            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        PendingIntent pi = alarmIntent(ctx, at, "", "", "", 0, false, PendingIntent.FLAG_NO_CREATE);
+        if (am != null && pi != null) {
+            am.cancel(pi);
+            pi.cancel();
         }
     }
 
-    static void cancelAlarm(Context ctx) {
+    /**
+     * Deja programadas exactamente estas alarmas. Las que ya no hacen falta se
+     * cancelan, salvo las que están a punto de sonar (para no cortar un pitido
+     * justo cuando la web pasa a la siguiente fase).
+     */
+    static void setAlarms(Context ctx, List<AlarmSpec> alarms, String title, String text, int volume, boolean vibrate) {
+        long now = System.currentTimeMillis();
+        Set<String> wanted = new HashSet<>();
+        for (AlarmSpec a : alarms) if (a.at > now) wanted.add(String.valueOf(a.at));
+
+        Set<String> keep = new HashSet<>();
+        for (String s : storedAlarms(ctx)) {
+            long at;
+            try { at = Long.parseLong(s); } catch (NumberFormatException e) { continue; }
+            if (wanted.contains(s)) continue;
+            if (at > now + 1500) cancelOne(ctx, at);
+            else if (at > now - 5000) keep.add(s); // va a sonar ya
+        }
+
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
-        if (am == null) return;
-        am.cancel(alarmPendingIntent(ctx, "", "", 0, false));
+        if (am != null) {
+            for (AlarmSpec a : alarms) {
+                if (a.at <= now) continue;
+                PendingIntent pi = alarmIntent(ctx, a.at, a.kind, title, text, volume, vibrate,
+                        PendingIntent.FLAG_UPDATE_CURRENT);
+                try {
+                    // Alarma de reloj: Android la respeta al segundo aunque el teléfono esté en reposo
+                    am.setAlarmClock(new AlarmManager.AlarmClockInfo(a.at, openAppIntent(ctx)), pi);
+                } catch (SecurityException e) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, a.at, pi);
+                }
+            }
+        }
+        keep.addAll(wanted);
+        saveAlarms(ctx, keep);
+    }
+
+    /** Cancela todas las alarmas pendientes. */
+    static void cancelAlarms(Context ctx) {
+        for (String s : storedAlarms(ctx)) {
+            try { cancelOne(ctx, Long.parseLong(s)); } catch (NumberFormatException ignored) { }
+        }
+        saveAlarms(ctx, new HashSet<>());
+    }
+
+    /** La alarma ya sonó: se quita de la lista. */
+    static void forgetAlarm(Context ctx, long at) {
+        Set<String> alarms = storedAlarms(ctx);
+        if (alarms.remove(String.valueOf(at))) saveAlarms(ctx, alarms);
+    }
+
+    /** Alarma de prueba (botón "Probar" de Ajustes): suena al momento como el fin del descanso. */
+    static void testAlarm(Context ctx, int volume, boolean vibrate) {
+        Intent intent = new Intent(ctx, RestAlarmReceiver.class);
+        intent.putExtra("kind", "rest");
+        intent.putExtra("title", "Prueba de alarma");
+        intent.putExtra("text", "Así sonará el fin del descanso");
+        intent.putExtra("volume", volume);
+        intent.putExtra("vibrate", vibrate);
+        ctx.sendBroadcast(intent);
     }
 
     /** Aviso de "descanso terminado" (lo llama el receptor de la alarma). */

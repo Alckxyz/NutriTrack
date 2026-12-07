@@ -2,15 +2,25 @@ import { state } from './state.js';
 import { t } from './i18n.js';
 import * as Native from './native-bridge.js';
 
-/** App Android: informa a la notificación de la cuenta atrás actual. */
+// Duración (s) de las fases que quedan después de la actual en un ejercicio por tiempo
+let upcomingPhaseSeconds = [];
+
+/** App Android: informa a la notificación de la cuenta atrás actual y de las fases siguientes. */
 function reportCountdown() {
     if (!Native.isNativeApp() || !currentType) return;
     const label = document.getElementById('timer-type-label')?.textContent || '';
+    const endsAt = Date.now() + Math.max(0, remainingSeconds) * 1000;
+    const upcoming = [];
+    if (currentType === 'exercise') {
+        let t0 = endsAt;
+        upcomingPhaseSeconds.forEach(sec => { t0 += sec * 1000; upcoming.push(t0); });
+    }
     Native.setCountdown({
         kind: currentType === 'exercise' ? 'exercise' : 'rest',
         label,
-        endsAt: Date.now() + Math.max(0, remainingSeconds) * 1000,
-        paused: isPaused
+        endsAt,
+        paused: isPaused,
+        upcoming
     });
 }
 
@@ -128,6 +138,7 @@ function stopTimer() {
     skipResolver = null;
     onTimerComplete = null;
     currentType = null;
+    upcomingPhaseSeconds = [];
     updatePopupRest();
     if (Native.isNativeApp()) Native.clearCountdown();
 }
@@ -135,30 +146,45 @@ function stopTimer() {
 async function runExerciseSequence(duration, mode, label, runId, prep = 10) {
     const cancelled = () => runId !== timerRunId;
 
+    // Fases del ejercicio, en orden (para avisar a la app de las que vienen)
+    const phases = [];
+    if (prep > 0) phases.push(prep);
+    phases.push(duration);
+    if (mode === 'unilateral') {
+        if (prep > 0) phases.push(prep);
+        phases.push(duration);
+    }
+    let phaseIdx = 0;
+    const nextPhase = (seconds) => {
+        phaseIdx++;
+        upcomingPhaseSeconds = phases.slice(phaseIdx);
+        return countdown(seconds);
+    };
+
     // 1. Preparación (si es 0, el ejercicio empieza directo)
     if (prep > 0) {
         label.textContent = `[1/1] ${t('prep_countdown')}`;
         if (mode === 'unilateral') label.textContent = `[1/2] ${t('prep_countdown')}`;
-        await countdown(prep);
+        await nextPhase(prep);
         if (cancelled()) return;
     }
 
     // 2. Primer lado / ejercicio
     label.textContent = mode === 'unilateral' ? t('limb_left') : t('timer_exercise');
-    await countdown(duration);
+    await nextPhase(duration);
     if (cancelled()) return;
 
     if (mode === 'unilateral') {
         // 3. Segunda preparación (mismo tiempo que la primera)
         if (prep > 0) {
             label.textContent = `[2/2] ${t('prep_countdown')}`;
-            await countdown(prep);
+            await nextPhase(prep);
             if (cancelled()) return;
         }
 
         // 4. Segundo lado
         label.textContent = t('limb_right');
-        await countdown(duration);
+        await nextPhase(duration);
         if (cancelled()) return;
     }
 
@@ -185,7 +211,8 @@ function countdown(seconds) {
                 if (remainingSeconds <= 0) {
                     clearInterval(timerInterval);
                     skipResolver = null;
-                    playBeep();
+                    // En la app el pitido y la vibración los hace la alarma nativa
+                    if (!Native.isNativeApp()) playBeep();
                     resolve();
                 }
             }
@@ -216,10 +243,9 @@ function updateDisplay() {
 /** @param {boolean} natural true si el tiempo llegó a cero; false si se saltó */
 function finishTimer(natural = true) {
     clearInterval(timerInterval);
-    const isRest = currentType === 'sets' || currentType === 'exercises';
-    if (Native.isNativeApp() && isRest && natural) {
-        // En la app, el fin del descanso lo hace sonar la alarma nativa (con volumen y
-        // vibración de Ajustes). No se cancela aquí para no adelantarse a ella.
+    if (Native.isNativeApp() && natural) {
+        // En la app, el final lo hace sonar la alarma nativa (con volumen y vibración
+        // de Ajustes). No se cancela aquí para no adelantarse a ella.
     } else {
         playBeep();
         if (Native.isNativeApp()) Native.clearCountdown();

@@ -2,18 +2,25 @@ package com.alckxyz.nutritrack;
 
 import android.content.Context;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Puente para la web: window.Capacitor.Plugins.WorkoutNotify
  *
- * update({ title, text, label, countdownEndsAt, alarmAt, alarmTitle, alarmText, volume, vibrate })
+ * update({ title, text, label, countdownEndsAt, alarms, alarmTitle, alarmText, volume, vibrate })
  *   - countdownEndsAt: hora (ms) en que termina la cuenta atrás que se ve en la notificación (0 = sin cronómetro)
- *   - alarmAt: hora (ms) en que debe sonar la alarma de fin de descanso (0 = sin alarma)
+ *   - alarms: [{ at, kind }] horas (ms) en que debe sonar: kind "rest" (fin del descanso, con aviso)
+ *     o "phase" (fin de la preparación o del tiempo de un ejercicio)
  * stop()
  * testAlarm({ volume, vibrate })
  */
@@ -32,21 +39,30 @@ public class WorkoutNotifyPlugin extends Plugin {
         String text = call.getString("text", "");
         String label = call.getString("label", "");
         long countdownEndsAt = getLong(call, "countdownEndsAt");
-        long alarmAt = getLong(call, "alarmAt");
         int volume = call.getInt("volume", 80);
         boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
 
         WorkoutNotifications.cancelAlarmNotification(ctx);
         WorkoutNotifications.showStatus(ctx, title, text, label, countdownEndsAt);
 
-        if (alarmAt > System.currentTimeMillis()) {
-            WorkoutNotifications.scheduleAlarm(ctx, alarmAt,
-                    call.getString("alarmTitle", "¡Descanso terminado!"),
-                    call.getString("alarmText", title),
-                    volume, vibrate);
-        } else {
-            WorkoutNotifications.cancelAlarm(ctx);
+        List<WorkoutNotifications.AlarmSpec> alarms = new ArrayList<>();
+        JSArray list = call.getArray("alarms");
+        if (list != null) {
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.optJSONObject(i);
+                if (o == null) continue;
+                long at = o.optLong("at", 0);
+                if (at > 0) alarms.add(new WorkoutNotifications.AlarmSpec(at, o.optString("kind", "rest")));
+            }
         }
+        // Versión anterior de la web (una sola alarma de descanso)
+        long alarmAt = getLong(call, "alarmAt");
+        if (alarmAt > 0) alarms.add(new WorkoutNotifications.AlarmSpec(alarmAt, "rest"));
+
+        WorkoutNotifications.setAlarms(ctx, alarms,
+                call.getString("alarmTitle", "¡Descanso terminado!"),
+                call.getString("alarmText", title),
+                volume, vibrate);
         call.resolve();
     }
 
@@ -61,8 +77,7 @@ public class WorkoutNotifyPlugin extends Plugin {
     public void testAlarm(PluginCall call) {
         int volume = call.getInt("volume", 80);
         boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
-        WorkoutNotifications.scheduleAlarm(getContext(), System.currentTimeMillis() + 300,
-                "Prueba de alarma", "Así sonará el fin del descanso", volume, vibrate);
+        WorkoutNotifications.testAlarm(getContext(), volume, vibrate);
         call.resolve();
     }
 
