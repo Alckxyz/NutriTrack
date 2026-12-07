@@ -13,7 +13,8 @@ const MARKER_TITLE = (s) => `🎯 Llegaste a tu marca anterior (${s} s)`;
 function reportCountdown() {
     if (!Native.isNativeApp() || !currentType) return;
     const label = document.getElementById('timer-type-label')?.textContent || '';
-    const endsAt = Date.now() + Math.max(0, remainingSeconds) * 1000;
+    // Hora real de fin (en pausa se calcula desde lo que queda)
+    const endsAt = (!isPaused && phaseEndsAt) ? phaseEndsAt : Date.now() + Math.max(0, remainingSeconds) * 1000;
     const upcoming = [];
     const markers = [];
     if (currentType === 'exercise') {
@@ -51,6 +52,25 @@ let hideTimeout = null;
 let timerRunId = 0;
 // Tipo del temporizador actual ('sets', 'exercises', 'exercise' o null)
 let currentType = null;
+
+// El tiempo se calcula con la hora real (Date.now()) y no restando 1 cada segundo:
+// cuando sales de la app, Android congela los intervalos y antes el cronómetro
+// "perdía" ese rato. Ahora, al volver, se pone al día solo.
+let phaseEndsAt = 0;       // hora (ms) en que termina la cuenta atrás actual
+let pausedRemainingMs = 0; // lo que quedaba al pausar
+let currentTick = null;    // revisión de la cuenta atrás actual (también al volver a la app)
+
+/** Recalcula los segundos que quedan según la hora real. */
+function syncRemaining() {
+    if (isPaused || !phaseEndsAt) return;
+    remainingSeconds = Math.max(0, Math.ceil((phaseEndsAt - Date.now()) / 1000));
+}
+
+// Al volver a la app, ponerse al día al instante (sin esperar al siguiente tic)
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && currentTick) currentTick();
+});
+window.addEventListener('focus', () => { if (currentTick) currentTick(); });
 
 /** Muestra el descanso dentro de la ventana de datos de la serie (el flotante queda detrás). */
 function updatePopupRest(finished = false) {
@@ -189,6 +209,8 @@ function stopTimer() {
     currentType = null;
     upcomingPhaseSeconds = [];
     currentPhase = null;
+    currentTick = null;
+    phaseEndsAt = 0;
     updatePopupRest();
     if (Native.isNativeApp()) Native.clearCountdown();
 }
@@ -208,13 +230,17 @@ async function runExerciseSequence(duration, mode, label, runId, prep = 10, mark
     let phaseIdx = 0;
     let lastSkipped = false;
     const worked = []; // segundos aguantados en cada fase de ejercicio
+    // Si una fase terminó sola, la siguiente empieza justo a esa hora (aunque la app
+    // estuviera en segundo plano); si se saltó, empieza ahora.
+    let nextStart = Date.now();
     const nextPhase = async (seconds) => {
         currentPhase = phases[phaseIdx] || null;
         phaseIdx++;
         upcomingPhaseSeconds = phases.slice(phaseIdx);
         const phase = currentPhase;
-        const elapsed = await countdown(seconds, phase?.work ? phase.marker : 0);
+        const elapsed = await countdown(seconds, phase?.work ? phase.marker : 0, nextStart);
         lastSkipped = elapsed < seconds;
+        nextStart = lastSkipped ? Date.now() : phaseEndsAt;
         if (phase?.work) worked.push(elapsed);
         return elapsed;
     };
@@ -256,55 +282,72 @@ async function runExerciseSequence(duration, mode, label, runId, prep = 10, mark
  * Cuenta atrás de una fase. Devuelve los segundos que pasaron (menos que "seconds"
  * si se saltó antes de tiempo). marker: segundo en que suena el aviso de la marca anterior.
  */
-function countdown(seconds, marker = 0) {
+function countdown(seconds, marker = 0, startAt = Date.now()) {
     return new Promise((resolve) => {
+        phaseEndsAt = startAt + seconds * 1000;
         remainingSeconds = seconds;
+        syncRemaining();
+        let lastElapsed = seconds - remainingSeconds;
         updateDisplay();
         reportCountdown();
-        
+
         skipResolver = () => {
             clearInterval(timerInterval);
+            syncRemaining();
             skipResolver = null;
+            currentTick = null;
             resolve(Math.max(0, seconds - remainingSeconds));
         };
 
-        clearInterval(timerInterval);
-        timerInterval = setInterval(() => {
-            if (!isPaused) {
-                remainingSeconds--;
-                updateDisplay();
-                // Marca de la serie anterior (en la app la hace sonar la alarma nativa)
-                if (marker > 0 && seconds - remainingSeconds === marker && remainingSeconds > 0 && !Native.isNativeApp()) {
-                    playMarkerBeep();
-                }
-                if (remainingSeconds <= 0) {
-                    clearInterval(timerInterval);
-                    skipResolver = null;
-                    // En la app el pitido y la vibración los hace la alarma nativa
-                    if (!Native.isNativeApp()) playBeep();
-                    resolve(seconds);
-                }
+        const tick = () => {
+            if (isPaused) return;
+            syncRemaining();
+            updateDisplay();
+            const elapsed = seconds - remainingSeconds;
+            // Marca de la serie anterior (en la app la hace sonar la alarma nativa)
+            if (marker > 0 && lastElapsed < marker && elapsed >= marker && remainingSeconds > 0 && !Native.isNativeApp()) {
+                playMarkerBeep();
             }
-        }, 1000);
+            lastElapsed = elapsed;
+            if (remainingSeconds <= 0) {
+                clearInterval(timerInterval);
+                skipResolver = null;
+                currentTick = null;
+                // En la app el pitido y la vibración los hace la alarma nativa.
+                // Si terminó hace rato (pestaña en segundo plano), no se pita tarde.
+                if (!Native.isNativeApp() && Date.now() - phaseEndsAt < 2000) playBeep();
+                resolve(seconds);
+            }
+        };
+        currentTick = tick;
+
+        clearInterval(timerInterval);
+        timerInterval = setInterval(tick, 250);
+        tick(); // por si la fase ya terminó (se volvió a la app tras varias fases)
     });
 }
 
 function startInternalInterval() {
-    timerInterval = setInterval(() => {
-        if (!isPaused) {
-            remainingSeconds--;
-            updateDisplay();
-            if (remainingSeconds <= 0) {
-                finishTimer();
-            }
+    phaseEndsAt = Date.now() + remainingSeconds * 1000;
+    const tick = () => {
+        if (isPaused) return;
+        syncRemaining();
+        updateDisplay();
+        if (remainingSeconds <= 0) {
+            currentTick = null;
+            finishTimer();
         }
-    }, 1000);
+    };
+    currentTick = tick;
+    clearInterval(timerInterval);
+    timerInterval = setInterval(tick, 250);
 }
 
 function updateDisplay() {
     const display = document.getElementById('timer-display');
-    const mins = Math.floor(remainingSeconds / 60);
-    const secs = remainingSeconds % 60;
+    const rem = Math.max(0, remainingSeconds);
+    const mins = Math.floor(rem / 60);
+    const secs = rem % 60;
     display.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     updatePopupRest();
 }
@@ -315,6 +358,7 @@ function updateDisplay() {
  */
 function finishTimer(natural = true, result = null) {
     clearInterval(timerInterval);
+    currentTick = null;
     if (Native.isNativeApp() && natural) {
         // En la app, el final lo hace sonar la alarma nativa (con volumen y vibración
         // de Ajustes). No se cancela aquí para no adelantarse a ella.
@@ -342,7 +386,17 @@ export function initTimerUI() {
     const closeBtn = document.getElementById('timer-close-btn');
 
     toggleBtn.onclick = () => {
-        isPaused = !isPaused;
+        if (!isPaused) {
+            // Pausar: guardar lo que queda según la hora real
+            syncRemaining();
+            pausedRemainingMs = phaseEndsAt ? Math.max(0, phaseEndsAt - Date.now()) : remainingSeconds * 1000;
+            isPaused = true;
+        } else {
+            // Reanudar: la nueva hora de fin parte de ahora
+            phaseEndsAt = Date.now() + pausedRemainingMs;
+            isPaused = false;
+        }
+        updateDisplay();
         toggleBtn.textContent = isPaused ? '▶' : '⏸';
         updatePopupRest();
         reportCountdown(); // en pausa no corre el cronómetro de la notificación ni la alarma
@@ -350,6 +404,7 @@ export function initTimerUI() {
 
     if (skipBtn) {
         skipBtn.onclick = () => {
+            syncRemaining();
             if (skipResolver) {
                 skipResolver();
             } else if (remainingSeconds > 0) {
