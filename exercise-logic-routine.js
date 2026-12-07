@@ -180,6 +180,7 @@ export async function openRoutineEditor(routineId, refreshUI) {
     };
 
     renderRoutineEditorExercises(routine, list, refreshUI);
+    setupReorderMode(routine, list, refreshUI);
     
     const delRoutineBtn = modal.querySelector('.delete-routine-btn-editor');
     if (delRoutineBtn) {
@@ -215,7 +216,6 @@ function renderRoutineEditorExercises(routine, container, refreshUI) {
             </div>
             <div class="library-item-actions">
                 <button class="delete-btn remove-ex-btn" style="padding: 4px 8px; margin-right: 4px;" title="${t('delete_btn')}">🗑️</button>
-                <span class="drag-handle" style="font-size: 1.2rem; cursor: grab; padding: 4px 8px;">☰</span>
             </div>
         `;
 
@@ -235,20 +235,74 @@ function renderRoutineEditorExercises(routine, container, refreshUI) {
         container.appendChild(item);
     });
 
-    import('sortablejs').then(({ default: Sortable }) => {
-        const existing = Sortable.get(container);
-        if (existing) existing.destroy();
-        new Sortable(container, {
-            animation: 150,
-            handle: '.drag-handle',
-            onEnd: () => {
-                const orderedIds = Array.from(container.children).map(child => child.dataset.id);
-                import('./exercise-logic-exercise.js').then(m => {
-                    m.reorderExercises(routine.id, orderedIds).then(() => {
-                        if (refreshUI) refreshUI();
-                    });
-                });
-            }
+    // El orden ya no se cambia aquí directamente: solo con «Cambiar orden de los ejercicios»
+}
+// ---- Cambiar el orden de los ejercicios (solo en este modo, para no moverlos por error) ----
+
+/** Prepara el botón «Cambiar orden» del editor de rutina (siempre empieza desactivado). */
+function setupReorderMode(routine, container, refreshUI) {
+    const reorderBtn = document.getElementById('routine-reorder-btn');
+    const hint = document.getElementById('routine-reorder-hint');
+    const actions = document.getElementById('routine-reorder-actions');
+    const mainActions = document.getElementById('routine-editor-main-actions');
+    const saveBtn = document.getElementById('routine-reorder-save-btn');
+    const cancelBtn = document.getElementById('routine-reorder-cancel-btn');
+    if (!reorderBtn || !actions) return;
+
+    let sortable = null;
+    let originalIds = [];
+
+    const setMode = (on) => {
+        if (sortable) { sortable.destroy(); sortable = null; }
+        container.classList.toggle('reordering', on);
+        reorderBtn.classList.toggle('hidden', on);
+        hint.classList.toggle('hidden', !on);
+        actions.classList.toggle('hidden', !on);
+        actions.style.display = on ? 'flex' : 'none';
+        if (mainActions) mainActions.style.display = on ? 'none' : 'flex';
+    };
+
+    const currentRoutine = () => state.routines.find(r => r.id === routine.id) || routine;
+
+    setMode(false);
+    const hasExercises = (currentRoutine().exercises || []).length > 1;
+    reorderBtn.disabled = !hasExercises;
+    reorderBtn.style.opacity = hasExercises ? '1' : '0.5';
+
+    reorderBtn.onclick = () => {
+        if ((currentRoutine().exercises || []).length < 2) return;
+        setMode(true);
+        originalIds = Array.from(container.children).map(c => c.dataset.id).filter(Boolean);
+        import('sortablejs').then(({ default: Sortable }) => {
+            const existing = Sortable.get(container);
+            if (existing) existing.destroy();
+            // Se arrastra tocando cualquier parte del ejercicio. En el móvil hay que
+            // mantenerlo pulsado un instante, para poder seguir deslizando la lista.
+            sortable = new Sortable(container, {
+                animation: 150,
+                delay: 150,
+                delayOnTouchOnly: true,
+                touchStartThreshold: 5,
+                ghostClass: 'reorder-ghost',
+                chosenClass: 'reorder-chosen'
+            });
         });
-    });
+    };
+
+    cancelBtn.onclick = () => {
+        setMode(false);
+        renderRoutineEditorExercises(currentRoutine(), container, refreshUI); // vuelve al orden de antes
+    };
+
+    saveBtn.onclick = async () => {
+        const orderedIds = Array.from(container.children).map(c => c.dataset.id).filter(Boolean);
+        setMode(false);
+        if (orderedIds.join() === originalIds.join()) return; // no cambió nada
+        saveBtn.disabled = true;
+        const m = await import('./exercise-logic-exercise.js');
+        await m.reorderExercises(routine.id, orderedIds);
+        saveBtn.disabled = false;
+        Utils.showToast('✅ Orden guardado');
+        if (refreshUI) refreshUI();
+    };
 }

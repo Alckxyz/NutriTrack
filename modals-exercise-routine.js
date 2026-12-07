@@ -70,14 +70,21 @@ export const routineModals = `
                 <input type="text" id="routine-editor-name-input" style="width: 100%; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 10px;">
             </div>
 
-            <p style="font-size: 0.85rem; color: var(--text-light); margin: 0.5rem 0 0.5rem 0; border-top: 1px solid var(--border); padding-top: 1rem;">
-                <strong>Reordenar ejercicios</strong><br>
-                <small>Arrastra los ejercicios para cambiar su orden.</small>
-            </p>
-            <div id="routine-editor-exercises-list" class="library-list" style="margin-bottom: 1rem; max-height: 350px; overflow-y: auto; background: rgba(0,0,0,0.2);">
-                <!-- Exercises with drag handles -->
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0.5rem 0; border-top: 1px solid var(--border); padding-top: 1rem;">
+                <strong style="font-size: 0.9rem;">Ejercicios</strong>
+                <button id="routine-reorder-btn" class="secondary-btn" style="padding: 6px 12px; font-size: 0.85rem;">↕️ Cambiar orden de los ejercicios</button>
             </div>
-            <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <div id="routine-reorder-hint" class="hidden" style="font-size: 0.8rem; color: var(--primary); margin-bottom: 0.5rem; text-align: center;">
+                Mantén pulsado un ejercicio y arrástralo a su nuevo lugar. Luego pulsa «Guardar orden».
+            </div>
+            <div id="routine-editor-exercises-list" class="library-list" style="margin-bottom: 1rem; max-height: 350px; overflow-y: auto; background: rgba(0,0,0,0.2);">
+            </div>
+            <!-- Solo mientras se cambia el orden -->
+            <div id="routine-reorder-actions" class="hidden" style="display: flex; gap: 10px; margin-top: 20px;">
+                <button id="routine-reorder-cancel-btn" class="secondary-btn" style="flex: 1; padding: 12px;">Cancelar</button>
+                <button id="routine-reorder-save-btn" class="primary-btn" style="flex: 2; padding: 12px;">💾 Guardar orden</button>
+            </div>
+            <div id="routine-editor-main-actions" style="display: flex; gap: 10px; margin-top: 20px;">
                 <button class="delete-btn delete-routine-btn-editor" style="flex: 1; padding: 12px;">Borrar Rutina</button>
                 <button class="primary-btn close-routine-editor-btn" style="flex: 2; padding: 12px;">Hecho</button>
             </div>
