@@ -164,30 +164,4 @@ export async function removeThisDevice(uid) {
     }
 }
 
-// ---------- "Olvidé mi contraseña" ----------
-
-async function deleteCollection(colRef) {
-    const snap = await FB.getDocs(colRef);
-    await Promise.all(snap.docs.map(d => FB.deleteDoc(d.ref)));
-    return snap.docs;
-}
-
-/**
- * Borra los datos personales: planes, objetivos, rutinas, historial de
- * entrenamientos, peso, dispositivos y contraseña.
- * Los alimentos y recetas (que pueden usar otros usuarios) se conservan.
- */
-export async function wipePersonalData(uid) {
-    const routines = await FB.getDocs(FB.collection(FB.db, 'users', uid, 'routines'));
-    for (const routine of routines.docs) {
-        await deleteCollection(FB.collection(FB.db, 'users', uid, 'routines', routine.id, 'exercises'));
-        await FB.deleteDoc(routine.ref);
-    }
-    await deleteCollection(FB.collection(FB.db, 'users', uid, 'workoutLogs'));
-    await deleteCollection(FB.collection(FB.db, 'users', uid, 'weightEntries'));
-    await deleteCollection(FB.collection(FB.db, 'users', uid, 'foodConversions'));
-    await deleteCollection(devicesCol(uid));
-    await FB.deleteDoc(FB.doc(FB.db, 'users', uid));
-    await FB.deleteDoc(passwordRef(uid));
-    forgetThisDevice(uid);
-}
+// "Olvidé mi contraseña" ya no borra datos: se cambia la contraseña desde otro dispositivo abierto.

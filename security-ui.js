@@ -1,4 +1,4 @@
-// Pantallas de seguridad: crear contraseña, navegador nuevo, olvidé mi contraseña,
+// Pantallas de seguridad: crear contraseña, navegador nuevo, olvidé mi contraseña (sin borrar datos),
 // "Mis dispositivos" y "Cambiar contraseña".
 
 import { escapeHtml, confirmAction, showToast } from './utils.js';
@@ -110,7 +110,7 @@ export function showSetupScreen({ onConfirm, onLogout }) {
 }
 
 /** Navegador nuevo (o cerrado desde "Mis dispositivos"). */
-export function showUnlockScreen({ onUnlock, onForgot, onLogout }) {
+export function showUnlockScreen({ onUnlock, onLogout }) {
     const overlay = getOverlay();
     overlay.innerHTML = card(`
         ${icon('🔒')}
@@ -148,43 +148,25 @@ export function showUnlockScreen({ onUnlock, onForgot, onLogout }) {
             pass.select();
         }
     };
-    overlay.querySelector('#sec-forgot').onclick = () => showForgotScreen({ onWipe: onForgot, onBack: () => showUnlockScreen({ onUnlock, onForgot, onLogout }) });
+    overlay.querySelector('#sec-forgot').onclick = () => showForgotScreen({ onBack: () => showUnlockScreen({ onUnlock, onLogout }) });
     overlay.querySelector('#sec-logout').onclick = onLogout;
 }
 
-function showForgotScreen({ onWipe, onBack }) {
+/**
+ * "Olvidé mi contraseña": solo explica cómo cambiarla desde otro dispositivo abierto.
+ * Antes había un botón para borrar todos los datos sin contraseña; se quitó porque
+ * cualquiera con el teléfono perdido (y la cuenta de Google abierta) podía borrarlo todo.
+ */
+function showForgotScreen({ onBack }) {
     const overlay = getOverlay();
     overlay.innerHTML = card(`
-        ${icon('⚠️')}
+        ${icon('🔑')}
         <h2>¿Olvidaste la contraseña?</h2>
-        <p class="security-text">Si tienes otro dispositivo con NutriTrack abierto, ve allí y usa <b>Cambiar contraseña</b> en el menú de tu foto. Así no pierdes nada.</p>
-        <p class="security-text">Si no tienes ninguno, la única opción es <b class="security-danger">borrar tus datos</b> (planes de comida, objetivos, rutinas, historial de entrenamientos y peso) y empezar de cero. Tus alimentos y recetas se conservan.</p>
-        <p class="security-text">Para confirmar, escribe BORRAR:</p>
-        <input type="text" id="sec-wipe-text" placeholder="BORRAR" autocomplete="off" class="security-input">
-        <p class="security-error hidden" id="sec-error"></p>
-        <div class="security-row">
-            <button type="button" class="secondary-btn" id="sec-back">Volver</button>
-            <button type="button" class="danger-btn" id="sec-wipe" disabled>Borrar todo</button>
-        </div>
+        <p class="security-text">Abre NutriTrack en otro dispositivo donde ya hayas entrado (tu PC, tu tablet u otro navegador) y usa <b>Cambiar contraseña</b> en el menú de tu foto.</p>
+        <p class="security-text">Después vuelve aquí y entra con la contraseña nueva. Tus datos no se tocan.</p>
+        <button type="button" class="secondary-btn security-full" id="sec-back">Volver</button>
     `);
-    const text = overlay.querySelector('#sec-wipe-text');
-    const wipeBtn = overlay.querySelector('#sec-wipe');
-    const error = overlay.querySelector('#sec-error');
-    text.oninput = () => { wipeBtn.disabled = text.value.trim().toUpperCase() !== 'BORRAR'; };
     overlay.querySelector('#sec-back').onclick = onBack;
-    wipeBtn.onclick = async () => {
-        wipeBtn.disabled = true;
-        wipeBtn.textContent = 'Borrando…';
-        try {
-            await onWipe();
-        } catch (err) {
-            console.error(err);
-            error.textContent = 'No se pudo borrar. Revisa tu conexión.';
-            error.classList.remove('hidden');
-            wipeBtn.disabled = false;
-            wipeBtn.textContent = 'Borrar todo';
-        }
-    };
 }
 
 /** "Cambiar contraseña" desde un dispositivo ya abierto. */

@@ -63,10 +63,6 @@ async function checkDevice(user, refreshUI, run) {
                 await Device.verifyPassword(current, password); // lanza error si no coincide
                 await openApp(user, refreshUI, run);
             },
-            onForgot: async () => {
-                await Device.wipePersonalData(user.uid);
-                checkDevice(user, refreshUI, run); // vuelve a pedir crear contraseña
-            },
             onLogout: logout
         });
     } catch (error) {
