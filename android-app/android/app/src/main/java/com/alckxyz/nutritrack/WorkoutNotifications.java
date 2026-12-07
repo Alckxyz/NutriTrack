@@ -275,16 +275,16 @@ public class WorkoutNotifications {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setVibrate(vibrate ? VIBRATION_PATTERN : null)
-                .setTimeoutAfter(2 * 60 * 1000)
+                .setTimeoutAfter(5000) // se borra sola a los 5 segundos
                 .setContentIntent(openAppIntent(ctx))
                 .build();
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) nm.notify(ID_ALARM, n);
 
-        // Tras una fase del ejercicio, la web ya actualiza la notificación con la fase siguiente
-        if (!isRest) return;
+    }
 
-        // La notificación del entrenamiento sigue, pero sin cuenta atrás (si no, pasaría a negativo)
+    /** Tras el descanso, la notificación del entrenamiento sigue pero sin cuenta atrás (si no, pasaría a negativo). */
+    static void clearStatusCountdown(Context ctx) {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String statusTitle = p.getString("title", null);
         if (statusTitle != null) {

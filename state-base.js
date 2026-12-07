@@ -33,7 +33,7 @@ export function createDefaultUserData() {
         timerEnabled: true,
         timerVolume: 80, // Volumen del pitido del cronómetro (0-100)
         timerVibrate: true, // App Android: vibrar con la alarma de fin de descanso
-        timerPhaseNotify: false, // App Android: aviso al terminar la preparación y el ejercicio
+        timerPhaseNotify: false, // App Android: avisos al terminar la preparación, el ejercicio y el descanso
         goals: {
             calories: 0,
             protein: 0,

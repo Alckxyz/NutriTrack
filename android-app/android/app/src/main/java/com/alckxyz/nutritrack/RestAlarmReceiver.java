@@ -36,7 +36,8 @@ public class RestAlarmReceiver extends BroadcastReceiver {
         String text = intent.getStringExtra("text");
         int volume = intent.getIntExtra("volume", 80);
         boolean vibrate = intent.getBooleanExtra("vibrate", true);
-        // Aviso al terminar la preparación o el ejercicio: opcional (Ajustes), apagado por defecto
+        // Aviso al terminar la preparación, el ejercicio o el descanso: opcional (Ajustes), apagado por defecto.
+        // El sonido y la vibración suenan igual aunque esté apagado.
         boolean phaseNotify = intent.getBooleanExtra("phaseNotify", false);
 
         WorkoutNotifications.forgetAlarm(ctx, intent.getLongExtra("at", 0));
@@ -46,17 +47,13 @@ public class RestAlarmReceiver extends BroadcastReceiver {
 
         if (vibrate) vibrate(ctx, isRest ? WorkoutNotifications.VIBRATION_PATTERN : PHASE_PATTERN);
 
-        if (isRest) {
+        if (phaseNotify) {
             WorkoutNotifications.showAlarmNotification(ctx,
-                    title != null ? title : "¡Descanso terminado!",
+                    title != null ? title : (isRest ? "¡Descanso terminado!" : "Tiempo terminado"),
                     text != null ? text : "Toca para volver a tu entrenamiento",
-                    vibrate, true);
-        } else if (phaseNotify) {
-            WorkoutNotifications.showAlarmNotification(ctx,
-                    title != null ? title : "Tiempo terminado",
-                    text != null ? text : "Toca para volver a tu entrenamiento",
-                    vibrate, false);
+                    vibrate, isRest);
         }
+        if (isRest) WorkoutNotifications.clearStatusCountdown(ctx);
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             if (track != null) {

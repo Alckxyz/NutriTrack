@@ -91,7 +91,7 @@ export function refreshWorkoutNotification() {
                 : { at: countdown.endsAt, kind: 'phase', title: countdown.title || '✅ ¡Tiempo terminado!', text: info.title },
                ...(countdown.upcoming || []).map(u => ({ at: u.at, kind: 'phase', title: u.title, text: info.title }))]
             : [],
-        // Aviso también al terminar la preparación y el ejercicio (Ajustes, apagado por defecto)
+        // Avisos al terminar la preparación, el ejercicio y el descanso (Ajustes, apagado por defecto)
         phaseNotify: state.timerPhaseNotify === true,
         alarmTitle: '⏱️ ¡Descanso terminado!',
         alarmText: countdown?.nextText || `Siguiente: ${info.title}`,
