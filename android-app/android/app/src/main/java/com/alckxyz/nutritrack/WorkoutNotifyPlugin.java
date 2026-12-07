@@ -30,6 +30,9 @@ public class WorkoutNotifyPlugin extends Plugin {
     @Override
     public void load() {
         WorkoutNotifications.createChannels(getContext());
+        // Al abrir la app se quita la notificación que haya quedado de antes;
+        // si hay un entrenamiento en curso, la web la vuelve a mostrar enseguida
+        WorkoutNotifications.cancelStatus(getContext());
     }
 
     @PluginMethod

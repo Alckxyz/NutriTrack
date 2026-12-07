@@ -161,8 +161,9 @@ export async function loadUserData(user, refreshUI) {
                 state.activeWorkout = data.activeWorkout;
                 state.expandedRoutines.add(data.activeWorkout.routineId); // mostrar sus series
                 showToast("🏋️ Se recuperó tu entrenamiento en curso");
-                import('./native-bridge.js').then(m => m.refreshWorkoutNotification()).catch(() => {});
             }
+            // App Android: con entreno en curso muestra la notificación; sin él, la quita
+            import('./native-bridge.js').then(m => m.refreshWorkoutNotification(true)).catch(() => {});
             markUserDocReady();
         }
         if (data) {

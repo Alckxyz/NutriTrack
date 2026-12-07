@@ -136,11 +136,28 @@ public class WorkoutNotifications {
 
     static void cancelAll(Context ctx) {
         cancelAlarms(ctx);
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").apply();
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) {
             nm.cancel(ID_STATUS);
             nm.cancel(ID_ALARM);
         }
+    }
+
+    /** Quita solo la notificación del entrenamiento (ejercicio, serie y cronómetro). */
+    static void cancelStatus(Context ctx) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm != null) nm.cancel(ID_STATUS);
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").apply();
+    }
+
+    static boolean isStatusVisible(Context ctx) {
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (nm == null) return false;
+        for (android.service.notification.StatusBarNotification n : nm.getActiveNotifications()) {
+            if (n.getId() == ID_STATUS) return true;
+        }
+        return false;
     }
 
     static void cancelAlarmNotification(Context ctx) {
@@ -285,6 +302,8 @@ public class WorkoutNotifications {
 
     /** Tras el descanso, la notificación del entrenamiento sigue pero sin cuenta atrás (si no, pasaría a negativo). */
     static void clearStatusCountdown(Context ctx) {
+        // Solo si la notificación del entrenamiento sigue visible (si el entreno ya terminó, no se vuelve a mostrar)
+        if (!isStatusVisible(ctx)) return;
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String statusTitle = p.getString("title", null);
         if (statusTitle != null) {

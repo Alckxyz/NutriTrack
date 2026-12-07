@@ -63,9 +63,10 @@ function describeWorkout() {
 let lastPayload = '';
 
 /** Muestra, actualiza o quita la notificación según el estado actual. */
-export function refreshWorkoutNotification() {
+export function refreshWorkoutNotification(force = false) {
     const notify = plugin('WorkoutNotify');
     if (!notify) return;
+    if (force) lastPayload = ''; // vuelve a enviar aunque no haya cambiado nada
 
     const info = describeWorkout();
     if (!info) {
