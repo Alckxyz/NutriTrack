@@ -3,11 +3,13 @@ package com.alckxyz.nutritrack;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -30,7 +32,8 @@ public class RestAlarmReceiver extends BroadcastReceiver {
 
         WorkoutNotifications.showAlarmNotification(ctx,
                 title != null ? title : "¡Descanso terminado!",
-                text != null ? text : "Toca para volver a tu entrenamiento");
+                text != null ? text : "Toca para volver a tu entrenamiento",
+                vibrate);
 
         if (vibrate) vibrate(ctx);
 
@@ -68,7 +71,15 @@ public class RestAlarmReceiver extends BroadcastReceiver {
             vibrator = ctx.getSystemService(Vibrator.class);
         }
         if (vibrator == null || !vibrator.hasVibrator()) return;
-        long[] pattern = {0, 400, 200, 400, 200, 400};
-        vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1));
+        VibrationEffect effect = VibrationEffect.createWaveform(WorkoutNotifications.VIBRATION_PATTERN, -1);
+        // Marcada como "alarma": Android ignora las vibraciones normales de una app en segundo plano
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+        } else {
+            vibrator.vibrate(effect, new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build());
+        }
     }
 }

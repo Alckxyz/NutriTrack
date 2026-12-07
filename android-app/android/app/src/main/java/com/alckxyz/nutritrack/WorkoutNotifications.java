@@ -9,6 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 
@@ -19,7 +22,11 @@ import androidx.core.app.NotificationCompat;
 public class WorkoutNotifications {
 
     static final String CHANNEL_STATUS = "workout_status";
-    static final String CHANNEL_ALARM = "rest_alarm";
+    // Dos canales para el fin del descanso: Android no deja cambiar la vibración
+    // de un canal ya creado, así que hay uno con vibración y otro sin ella
+    static final String CHANNEL_ALARM_VIBRATE = "rest_alarm_vibrate";
+    static final String CHANNEL_ALARM_SILENT = "rest_alarm_novibrate";
+    static final long[] VIBRATION_PATTERN = {0, 500, 250, 500, 250, 500};
     static final int ID_STATUS = 1001;
     static final int ID_ALARM = 1002;
     static final int REQUEST_ALARM = 2001;
@@ -36,14 +43,25 @@ public class WorkoutNotifications {
         status.setShowBadge(false);
         nm.createNotificationChannel(status);
 
-        // Fin del descanso: aparece arriba. El sonido y la vibración los pone la app
-        // (así se respeta el volumen y la opción de vibrar de Ajustes)
-        NotificationChannel alarm = new NotificationChannel(
-                CHANNEL_ALARM, "Fin del descanso", NotificationManager.IMPORTANCE_HIGH);
-        alarm.setDescription("Aviso cuando termina el tiempo de descanso");
-        alarm.setSound(null, null);
-        alarm.enableVibration(false);
-        nm.createNotificationChannel(alarm);
+        // Canal de la primera versión (sin vibración): ya no se usa
+        nm.deleteNotificationChannel("rest_alarm");
+
+        // Fin del descanso: aparece arriba. El sonido lo pone la app (con el volumen de Ajustes)
+        NotificationChannel alarmVibrate = new NotificationChannel(
+                CHANNEL_ALARM_VIBRATE, "Fin del descanso (con vibración)", NotificationManager.IMPORTANCE_HIGH);
+        alarmVibrate.setDescription("Aviso con vibración cuando termina el descanso");
+        alarmVibrate.setSound(null, null);
+        alarmVibrate.enableVibration(true);
+        alarmVibrate.setVibrationPattern(VIBRATION_PATTERN);
+        alarmVibrate.setBypassDnd(false);
+        nm.createNotificationChannel(alarmVibrate);
+
+        NotificationChannel alarmSilent = new NotificationChannel(
+                CHANNEL_ALARM_SILENT, "Fin del descanso (sin vibración)", NotificationManager.IMPORTANCE_HIGH);
+        alarmSilent.setDescription("Aviso sin vibración cuando termina el descanso");
+        alarmSilent.setSound(null, null);
+        alarmSilent.enableVibration(false);
+        nm.createNotificationChannel(alarmSilent);
     }
 
     static PendingIntent openAppIntent(Context ctx) {
@@ -59,28 +77,49 @@ public class WorkoutNotifications {
      */
     static void showStatus(Context ctx, String title, String text, String label, long countdownEndsAt) {
         createChannels(ctx);
+        // Diseño propio para que el cronómetro se vea grande (el de Android es un texto pequeño)
+        RemoteViews small = new RemoteViews(ctx.getPackageName(), R.layout.notification_workout_small);
+        RemoteViews big = new RemoteViews(ctx.getPackageName(), R.layout.notification_workout_big);
+        for (RemoteViews v : new RemoteViews[]{small, big}) {
+            v.setTextViewText(R.id.nt_title, title);
+            v.setTextViewText(R.id.nt_text, text);
+        }
+        boolean hasLabel = label != null && !label.isEmpty();
+        big.setTextViewText(R.id.nt_label, hasLabel ? label : "");
+        big.setViewVisibility(R.id.nt_label, hasLabel ? View.VISIBLE : View.GONE);
+
+        long now = System.currentTimeMillis();
+        if (countdownEndsAt > now) {
+            // Android cuenta los segundos solo, aunque la app esté en segundo plano
+            long base = SystemClock.elapsedRealtime() + (countdownEndsAt - now);
+            for (RemoteViews v : new RemoteViews[]{small, big}) {
+                v.setViewVisibility(R.id.nt_chrono, View.VISIBLE);
+                v.setChronometer(R.id.nt_chrono, base, null, true);
+                v.setChronometerCountDown(R.id.nt_chrono, true);
+            }
+        } else {
+            for (RemoteViews v : new RemoteViews[]{small, big}) {
+                v.setChronometer(R.id.nt_chrono, SystemClock.elapsedRealtime(), null, false);
+                v.setViewVisibility(R.id.nt_chrono, View.GONE);
+            }
+        }
+
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.ic_stat_workout)
                 .setContentTitle(title)
                 .setContentText(text)
+                .setSubText(hasLabel ? label : null)
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(small)
+                .setCustomBigContentView(big)
+                .setCustomHeadsUpContentView(small)
+                .setShowWhen(false)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(openAppIntent(ctx));
-
-        if (label != null && !label.isEmpty()) b.setSubText(label);
-
-        if (countdownEndsAt > System.currentTimeMillis()) {
-            // Android cuenta los segundos solo, aunque la app esté en segundo plano
-            b.setWhen(countdownEndsAt)
-             .setShowWhen(true)
-             .setUsesChronometer(true)
-             .setChronometerCountDown(true);
-        } else {
-            b.setShowWhen(false);
-        }
 
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) nm.notify(ID_STATUS, b.build());
@@ -138,9 +177,9 @@ public class WorkoutNotifications {
     }
 
     /** Aviso de "descanso terminado" (lo llama el receptor de la alarma). */
-    static void showAlarmNotification(Context ctx, String title, String text) {
+    static void showAlarmNotification(Context ctx, String title, String text, boolean vibrate) {
         createChannels(ctx);
-        Notification n = new NotificationCompat.Builder(ctx, CHANNEL_ALARM)
+        Notification n = new NotificationCompat.Builder(ctx, vibrate ? CHANNEL_ALARM_VIBRATE : CHANNEL_ALARM_SILENT)
                 .setSmallIcon(R.drawable.ic_stat_workout)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -148,7 +187,7 @@ public class WorkoutNotifications {
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
-                .setSilent(true)
+                .setVibrate(vibrate ? VIBRATION_PATTERN : null)
                 .setTimeoutAfter(2 * 60 * 1000)
                 .setContentIntent(openAppIntent(ctx))
                 .build();
