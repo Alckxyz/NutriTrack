@@ -62,10 +62,21 @@
         color: #fff;
     }
 
-    #login-btn, #user-profile {
+    /* La foto de perfil es pequeña: va arriba a la derecha */
+    #user-profile {
         position: absolute;
         top: 8px;
         right: 8px;
+    }
+
+    /* El botón de iniciar sesión es ancho: antes iba encima del logo y lo tapaba.
+       Ahora ocupa su propia fila, debajo del logo y las pestañas. */
+    #login-btn {
+        position: static;
+        width: 100%;
+        order: -1;
+        padding: 10px 12px;
+        font-size: 0.9rem;
     }
 
     .weight-dashboard-grid {
