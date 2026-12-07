@@ -38,7 +38,7 @@ export function renderWorkoutSession() {
                 <button class="add-mini-btn add-set-btn" style="border-color:var(--primary); color:var(--primary);">${t('add_set')}</button>
             </div>
             <div class="sets-list" style="padding:10px;">
-                ${ex.notes ? `<div style="font-size: 0.75rem; background: rgba(100, 181, 246, 0.05); padding: 6px; border-radius: 4px; margin-bottom: 8px; border-left: 2px solid var(--secondary); color: var(--text-light);">📝 ${escapeHtml(ex.notes)}</div>` : ''}
+                ${ex.notes ? `<div style="font-size: 0.75rem; background: rgba(var(--secondary-rgb), 0.05); padding: 6px; border-radius: 4px; margin-bottom: 8px; border-left: 2px solid var(--secondary); color: var(--text-light);">📝 ${escapeHtml(ex.notes)}</div>` : ''}
                 <div style="display: flex; gap: 6px; margin-bottom: 6px; font-size: 0.65rem; color: var(--text-light); font-weight: bold; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 2px;">
                     <div style="min-width: 18px;">#</div>
                     <div style="width: 48px; text-align: center;">${unitLabel}</div>

@@ -47,7 +47,7 @@ export const editorModals = `
                 </div>
 
                 <div class="form-group">
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: rgba(100, 181, 246, 0.05); padding: 10px; border-radius: 6px; border: 1px solid rgba(100, 181, 246, 0.1);">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; background: rgba(var(--secondary-rgb), 0.05); padding: 10px; border-radius: 6px; border: 1px solid rgba(var(--secondary-rgb), 0.1);">
                         <input type="checkbox" id="ex-partial-reps-enabled">
                         <span data-t="partial_reps_hint">Permitir registrar repeticiones parciales</span>
                     </label>

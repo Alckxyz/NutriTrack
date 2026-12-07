@@ -99,13 +99,13 @@ function renderChart() {
             datasets: [{
                 label: metricLabel,
                 data: data,
-                borderColor: '#64b5f6',
-                backgroundColor: 'rgba(100, 181, 246, 0.1)',
+                borderColor: '#3d9a5f',
+                backgroundColor: 'rgba(61, 154, 95, 0.12)',
                 fill: true,
                 tension: 0.3,
                 // Punto naranja y más grande el día que empieza un ejercicio nuevo
                 pointRadius: points.map(p => p.isVariantStart ? 8 : 5),
-                pointBackgroundColor: points.map(p => p.isVariantStart ? '#ffb74d' : '#64b5f6')
+                pointBackgroundColor: points.map(p => p.isVariantStart ? '#c9a548' : '#3d9a5f')
             }]
         },
         options: {
@@ -191,7 +191,7 @@ function renderHistoryList(history) {
             const weightPart = (isBodyweight || !(Number(s.weightKg) > 0)) ? '' : `${s.weightKg}kg x `;
             const repsPart = `${s.reps}${isTime ? 's' : ''}`;
             const partialsPart = s.partialReps ? `<small style="color:var(--secondary); font-weight:bold;"> (+${s.partialReps}p)</small>` : '';
-            return `<span style="background: rgba(129, 199, 132, 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(129, 199, 132, 0.2); white-space: nowrap; font-size: 0.75rem; color: var(--primary);"><small style="opacity:0.6; margin-right:3px;">${i+1}:</small>${weightPart}${repsPart}${partialsPart}</span>`;
+            return `<span style="background: rgba(var(--primary-rgb), 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(var(--primary-rgb), 0.2); white-space: nowrap; font-size: 0.75rem; color: var(--primary);"><small style="opacity:0.6; margin-right:3px;">${i+1}:</small>${weightPart}${repsPart}${partialsPart}</span>`;
         }).join('');
 
         // Con varios ejercicios en el grupo, se indica cuál se hizo ese día
@@ -211,7 +211,7 @@ function renderHistoryList(history) {
                 ${setsHtml}
             </div>
             ${ex.notes ? `
-                <div style="width: 100%; background: rgba(100, 181, 246, 0.08); padding: 8px; border-radius: 6px; border-left: 3px solid var(--secondary); margin-top: 6px;">
+                <div style="width: 100%; background: rgba(var(--secondary-rgb), 0.08); padding: 8px; border-radius: 6px; border-left: 3px solid var(--secondary); margin-top: 6px;">
                     <span style="font-size: 0.8rem; color: var(--text); font-style: italic; display: block;">"${Utils.escapeHtml(ex.notes)}"</span>
                 </div>
             ` : ''}

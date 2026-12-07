@@ -110,7 +110,7 @@ export function getExerciseItemHTML(ex, routine, state) {
     const isBodyweight = ex.loadMode === 'bodyweight';
     const suggestionBtn = suggestion ? `
         <button class="view-suggestion-btn" 
-                style="background: rgba(100, 181, 246, 0.1); border: 1px solid var(--secondary); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; padding: 0;" 
+                style="background: rgba(var(--secondary-rgb), 0.1); border: 1px solid var(--secondary); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; padding: 0;" 
                 title="${t('view_suggestion')}"
                 data-weight="${suggestion.weight}" 
                 data-unit="${unitLabel}"

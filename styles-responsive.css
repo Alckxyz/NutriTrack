@@ -43,7 +43,7 @@
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: 0;
-        background: #252525;
+        background: var(--card-bg-alt);
         border-radius: 8px;
         overflow: hidden;
         border: 1px solid var(--border);

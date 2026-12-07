@@ -2,7 +2,9 @@ import { state } from './state.js';
 import { t } from './i18n.js';
 import * as Native from './native-bridge.js';
 
-// Duración (s) de las fases que quedan después de la actual en un ejercicio por tiempo
+// Ejercicio por tiempo: fase actual y las que quedan después ({ sec, title }).
+// title es el texto del aviso cuando esa fase termina (en la app Android).
+let currentPhaseTitle = '';
 let upcomingPhaseSeconds = [];
 
 /** App Android: informa a la notificación de la cuenta atrás actual y de las fases siguientes. */
@@ -13,13 +15,14 @@ function reportCountdown() {
     const upcoming = [];
     if (currentType === 'exercise') {
         let t0 = endsAt;
-        upcomingPhaseSeconds.forEach(sec => { t0 += sec * 1000; upcoming.push(t0); });
+        upcomingPhaseSeconds.forEach(p => { t0 += p.sec * 1000; upcoming.push({ at: t0, title: p.title }); });
     }
     Native.setCountdown({
         kind: currentType === 'exercise' ? 'exercise' : 'rest',
         label,
         endsAt,
         paused: isPaused,
+        title: currentType === 'exercise' ? currentPhaseTitle : '',
         upcoming
     });
 }
@@ -139,6 +142,7 @@ function stopTimer() {
     onTimerComplete = null;
     currentType = null;
     upcomingPhaseSeconds = [];
+    currentPhaseTitle = '';
     updatePopupRest();
     if (Native.isNativeApp()) Native.clearCountdown();
 }
@@ -147,15 +151,17 @@ async function runExerciseSequence(duration, mode, label, runId, prep = 10) {
     const cancelled = () => runId !== timerRunId;
 
     // Fases del ejercicio, en orden (para avisar a la app de las que vienen)
+    const uni = mode === 'unilateral';
     const phases = [];
-    if (prep > 0) phases.push(prep);
-    phases.push(duration);
-    if (mode === 'unilateral') {
-        if (prep > 0) phases.push(prep);
-        phases.push(duration);
+    if (prep > 0) phases.push({ sec: prep, title: uni ? '▶️ ¡Empieza con el lado izquierdo!' : '▶️ ¡A empezar!' });
+    phases.push({ sec: duration, title: uni ? '✅ Lado izquierdo terminado' : '✅ ¡Tiempo terminado!' });
+    if (uni) {
+        if (prep > 0) phases.push({ sec: prep, title: '▶️ ¡Sigue con el lado derecho!' });
+        phases.push({ sec: duration, title: '✅ ¡Tiempo terminado!' });
     }
     let phaseIdx = 0;
     const nextPhase = (seconds) => {
+        currentPhaseTitle = phases[phaseIdx]?.title || '';
         phaseIdx++;
         upcomingPhaseSeconds = phases.slice(phaseIdx);
         return countdown(seconds);

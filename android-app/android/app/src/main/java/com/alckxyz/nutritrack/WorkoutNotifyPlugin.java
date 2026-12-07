@@ -41,8 +41,10 @@ public class WorkoutNotifyPlugin extends Plugin {
         long countdownEndsAt = getLong(call, "countdownEndsAt");
         int volume = call.getInt("volume", 80);
         boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
+        boolean phaseNotify = Boolean.TRUE.equals(call.getBoolean("phaseNotify", false));
 
-        WorkoutNotifications.cancelAlarmNotification(ctx);
+        // El aviso de fin de fase no se borra aquí: la web avanza de fase justo cuando aparece.
+        // Se quita solo al tocarlo, a los 2 minutos o cuando llega el siguiente aviso.
         WorkoutNotifications.showStatus(ctx, title, text, label, countdownEndsAt);
 
         List<WorkoutNotifications.AlarmSpec> alarms = new ArrayList<>();
@@ -52,7 +54,9 @@ public class WorkoutNotifyPlugin extends Plugin {
                 JSONObject o = list.optJSONObject(i);
                 if (o == null) continue;
                 long at = o.optLong("at", 0);
-                if (at > 0) alarms.add(new WorkoutNotifications.AlarmSpec(at, o.optString("kind", "rest")));
+                if (at > 0) alarms.add(new WorkoutNotifications.AlarmSpec(at, o.optString("kind", "rest"),
+                        o.has("title") ? o.optString("title") : null,
+                        o.has("text") ? o.optString("text") : null));
             }
         }
         // Versión anterior de la web (una sola alarma de descanso)
@@ -62,7 +66,7 @@ public class WorkoutNotifyPlugin extends Plugin {
         WorkoutNotifications.setAlarms(ctx, alarms,
                 call.getString("alarmTitle", "¡Descanso terminado!"),
                 call.getString("alarmText", title),
-                volume, vibrate);
+                volume, vibrate, phaseNotify);
         call.resolve();
     }
 

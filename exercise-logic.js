@@ -52,6 +52,7 @@ function initExerciseSettings(refreshUI) {
             if (timerCheck) timerCheck.checked = state.timerEnabled;
             if (volRange) { volRange.value = state.timerVolume ?? 80; showVolume(); }
             if (vibrateCheck) vibrateCheck.checked = state.timerVibrate !== false;
+            if (phaseNotifyCheck) phaseNotifyCheck.checked = state.timerPhaseNotify === true;
             modal.style.display = 'block';
         };
     }
@@ -92,9 +93,20 @@ function initExerciseSettings(refreshUI) {
 
     const vibrateRow = document.getElementById('timer-vibrate-row');
     const vibrateCheck = document.getElementById('timer-vibrate-checkbox');
+    const phaseNotifyRow = document.getElementById('timer-phase-notify-row');
+    const phaseNotifyCheck = document.getElementById('timer-phase-notify-checkbox');
     import('./native-bridge.js').then(n => {
-        if (vibrateRow && n.isNativeApp()) vibrateRow.classList.remove('hidden');
+        if (!n.isNativeApp()) return;
+        if (vibrateRow) vibrateRow.classList.remove('hidden');
+        if (phaseNotifyRow) phaseNotifyRow.classList.remove('hidden');
     });
+    if (phaseNotifyCheck) {
+        phaseNotifyCheck.onchange = (e) => {
+            state.timerPhaseNotify = e.target.checked;
+            saveState();
+            import('./native-bridge.js').then(n => n.refreshWorkoutNotification());
+        };
+    }
     if (vibrateCheck) {
         vibrateCheck.onchange = (e) => {
             state.timerVibrate = e.target.checked;

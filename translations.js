@@ -212,6 +212,8 @@ export const translations = {
         timer_volume_label: "Volumen del cronómetro",
         timer_volume_test: "Probar",
         timer_vibrate_label: "Vibrar con la alarma de descanso",
+        timer_phase_notify_label: "Aviso al terminar la preparación y el ejercicio",
+        timer_phase_notify_hint: "Además del aviso de fin del descanso",
         rest_finished: "¡Descanso terminado!",
         existing_exercise_loaded: "Ya tienes este ejercicio: se cargó su configuración. Si cambias algo, se actualizará en todas las rutinas donde está.",
         workout_singular: "entrenamiento registrado",

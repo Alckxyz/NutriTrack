@@ -29,6 +29,16 @@ export const exerciseSettingsModals = `
                     </div>
                 </div>
                 <!-- Solo en la app Android -->
+                <div id="timer-phase-notify-row" class="form-group hidden" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+                    <label for="timer-phase-notify-checkbox" style="margin-bottom: 0;">
+                        <span data-t="timer_phase_notify_label">Aviso al terminar la preparación y el ejercicio</span><br>
+                        <small style="color: var(--text-light);" data-t="timer_phase_notify_hint">Además del aviso de fin del descanso</small>
+                    </label>
+                    <label class="switch">
+                        <input type="checkbox" id="timer-phase-notify-checkbox">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
                 <div id="timer-vibrate-row" class="form-group hidden" style="display: flex; justify-content: space-between; align-items: center; background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
                     <label data-t="timer_vibrate_label" style="margin-bottom: 0;">Vibrar con la alarma de descanso</label>
                     <label class="switch">

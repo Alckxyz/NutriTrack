@@ -86,9 +86,13 @@ export function refreshWorkoutNotification() {
         countdownEndsAt: running ? countdown.endsAt : 0,
         // Pitido y vibración nativos al final de cada fase (descanso, preparación y ejercicio)
         alarms: running
-            ? [{ at: countdown.endsAt, kind: countdown.kind === 'rest' ? 'rest' : 'phase' },
-               ...(countdown.upcoming || []).map(at => ({ at, kind: 'phase' }))]
+            ? [countdown.kind === 'rest'
+                ? { at: countdown.endsAt, kind: 'rest' }
+                : { at: countdown.endsAt, kind: 'phase', title: countdown.title || '✅ ¡Tiempo terminado!', text: info.title },
+               ...(countdown.upcoming || []).map(u => ({ at: u.at, kind: 'phase', title: u.title, text: info.title }))]
             : [],
+        // Aviso también al terminar la preparación y el ejercicio (Ajustes, apagado por defecto)
+        phaseNotify: state.timerPhaseNotify === true,
         alarmTitle: '⏱️ ¡Descanso terminado!',
         alarmText: countdown?.nextText || `Siguiente: ${info.title}`,
         volume: state.timerVolume ?? 80,

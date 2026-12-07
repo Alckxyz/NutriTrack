@@ -95,6 +95,7 @@ export const saveState = async (callback) => {
         timerEnabled: state.timerEnabled,
         timerVolume: state.timerVolume ?? 80,
         timerVibrate: state.timerVibrate !== false,
+        timerPhaseNotify: state.timerPhaseNotify === true,
         selectedRoutineId: state.selectedRoutineId || null,
         lastFinishedRoutineId: state.lastFinishedRoutineId || null,
         exercisePlans: state.exercisePlans || [],
@@ -186,6 +187,7 @@ export async function loadUserData(user, refreshUI) {
             state.timerEnabled = data.timerEnabled !== undefined ? data.timerEnabled : true;
             state.timerVolume = typeof data.timerVolume === 'number' ? data.timerVolume : 80;
             state.timerVibrate = data.timerVibrate !== false;
+            state.timerPhaseNotify = data.timerPhaseNotify === true;
             state.selectedRoutineId = data.selectedRoutineId || null;
             state.lastFinishedRoutineId = data.lastFinishedRoutineId || null;
             state.exercisePlans = data.exercisePlans || [{ id: 'ep1', name: 'Plan Principal' }];

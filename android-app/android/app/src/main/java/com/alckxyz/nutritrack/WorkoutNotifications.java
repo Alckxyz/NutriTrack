@@ -150,11 +150,16 @@ public class WorkoutNotifications {
 
     // ---- Alarmas (fin de preparación, de ejercicio y de descanso) ----
 
-    /** Una alarma programada: hora y tipo ("rest" o "phase"). */
+    /** Una alarma programada: hora, tipo ("rest" o "phase") y texto de su aviso (opcional). */
     static class AlarmSpec {
         final long at;
         final String kind;
-        AlarmSpec(long at, String kind) { this.at = at; this.kind = kind; }
+        final String title;
+        final String text;
+        AlarmSpec(long at, String kind) { this(at, kind, null, null); }
+        AlarmSpec(long at, String kind, String title, String text) {
+            this.at = at; this.kind = kind; this.title = title; this.text = text;
+        }
     }
 
     /** Código único por hora de la alarma (así se pueden tener varias a la vez). */
@@ -163,7 +168,7 @@ public class WorkoutNotifications {
     }
 
     private static PendingIntent alarmIntent(Context ctx, long at, String kind, String title, String text,
-                                             int volume, boolean vibrate, int flags) {
+                                             int volume, boolean vibrate, boolean phaseNotify, int flags) {
         Intent intent = new Intent(ctx, RestAlarmReceiver.class);
         intent.putExtra("at", at);
         intent.putExtra("kind", kind);
@@ -171,6 +176,7 @@ public class WorkoutNotifications {
         intent.putExtra("text", text);
         intent.putExtra("volume", volume);
         intent.putExtra("vibrate", vibrate);
+        intent.putExtra("phaseNotify", phaseNotify);
         return PendingIntent.getBroadcast(ctx, requestCode(at), intent, flags | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -185,7 +191,7 @@ public class WorkoutNotifications {
 
     private static void cancelOne(Context ctx, long at) {
         AlarmManager am = ctx.getSystemService(AlarmManager.class);
-        PendingIntent pi = alarmIntent(ctx, at, "", "", "", 0, false, PendingIntent.FLAG_NO_CREATE);
+        PendingIntent pi = alarmIntent(ctx, at, "", "", "", 0, false, false, PendingIntent.FLAG_NO_CREATE);
         if (am != null && pi != null) {
             am.cancel(pi);
             pi.cancel();
@@ -197,7 +203,8 @@ public class WorkoutNotifications {
      * cancelan, salvo las que están a punto de sonar (para no cortar un pitido
      * justo cuando la web pasa a la siguiente fase).
      */
-    static void setAlarms(Context ctx, List<AlarmSpec> alarms, String title, String text, int volume, boolean vibrate) {
+    static void setAlarms(Context ctx, List<AlarmSpec> alarms, String title, String text, int volume,
+                          boolean vibrate, boolean phaseNotify) {
         long now = System.currentTimeMillis();
         Set<String> wanted = new HashSet<>();
         for (AlarmSpec a : alarms) if (a.at > now) wanted.add(String.valueOf(a.at));
@@ -215,8 +222,10 @@ public class WorkoutNotifications {
         if (am != null) {
             for (AlarmSpec a : alarms) {
                 if (a.at <= now) continue;
-                PendingIntent pi = alarmIntent(ctx, a.at, a.kind, title, text, volume, vibrate,
-                        PendingIntent.FLAG_UPDATE_CURRENT);
+                PendingIntent pi = alarmIntent(ctx, a.at, a.kind,
+                        a.title != null ? a.title : title,
+                        a.text != null ? a.text : text,
+                        volume, vibrate, phaseNotify, PendingIntent.FLAG_UPDATE_CURRENT);
                 try {
                     // Alarma de reloj: Android la respeta al segundo aunque el teléfono esté en reposo
                     am.setAlarmClock(new AlarmManager.AlarmClockInfo(a.at, openAppIntent(ctx)), pi);
@@ -255,7 +264,7 @@ public class WorkoutNotifications {
     }
 
     /** Aviso de "descanso terminado" (lo llama el receptor de la alarma). */
-    static void showAlarmNotification(Context ctx, String title, String text, boolean vibrate) {
+    static void showAlarmNotification(Context ctx, String title, String text, boolean vibrate, boolean isRest) {
         createChannels(ctx);
         Notification n = new NotificationCompat.Builder(ctx, vibrate ? CHANNEL_ALARM_VIBRATE : CHANNEL_ALARM_SILENT)
                 .setSmallIcon(R.drawable.ic_stat_workout)
@@ -271,6 +280,9 @@ public class WorkoutNotifications {
                 .build();
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) nm.notify(ID_ALARM, n);
+
+        // Tras una fase del ejercicio, la web ya actualiza la notificación con la fase siguiente
+        if (!isRest) return;
 
         // La notificación del entrenamiento sigue, pero sin cuenta atrás (si no, pasaría a negativo)
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);

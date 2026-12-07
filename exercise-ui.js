@@ -161,7 +161,7 @@ function highlightActiveSet(card) {
             const dot = exItem.querySelector(`.series-dot[data-index="${state.activeWorkout.currentSetIndex}"]`);
             if (dot && !dot.classList.contains('done')) {
                 dot.style.borderColor = 'var(--secondary)';
-                dot.style.boxShadow = '0 0 10px rgba(100, 181, 246, 0.5)';
+                dot.style.boxShadow = '0 0 10px rgba(var(--secondary-rgb), 0.5)';
             }
         }
     }
