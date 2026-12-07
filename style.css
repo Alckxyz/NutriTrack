@@ -436,7 +436,10 @@ main {
   position: relative;
   display: inline-block;
   width: 50px;
+  min-width: 50px;
   height: 24px;
+  flex-shrink: 0; /* junto a un texto largo no se aplasta (la bolita se salía al moverse) */
+  margin-bottom: 0;
 }
 
 .switch input {
