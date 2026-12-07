@@ -95,6 +95,16 @@ export async function saveWorkout() {
         }
 
         state.lastFinishedRoutineId = currentRoutineId;
+
+        // El círculo verde pasa a la rutina siguiente del mismo plan (tras la última, vuelve a la primera)
+        const finishedRoutine = state.routines.find(r => r.id === currentRoutineId);
+        const planId = finishedRoutine?.planId || 'ep1';
+        const planRoutines = state.routines.filter(r => (r.planId || 'ep1') === planId);
+        const finishedIdx = planRoutines.findIndex(r => r.id === currentRoutineId);
+        if (finishedIdx !== -1 && planRoutines.length > 0) {
+            state.selectedRoutineId = planRoutines[(finishedIdx + 1) % planRoutines.length].id;
+        }
+
         await saveState();
 
         Utils.showToast("✅ " + ("Entrenamiento guardado"));

@@ -41,10 +41,11 @@ export function renderRoutines() {
         <div class="routine-header">
             <div class="routine-selector-container">
                 <span class="routine-toggle-icon">▼</span>
-                <div class="routine-select-box ${isSelected ? 'active' : ''} ${isLastFinished ? 'finished' : ''}"></div>
+                <div class="routine-select-box ${isSelected ? 'active' : ''} ${isLastFinished ? 'finished' : ''}" title="${isSelected ? 'Próxima rutina' : 'Elegir como próxima rutina'}"></div>
             </div>
             <div class="routine-title-group" style="flex: 1;">
                 <h3 class="routine-name-editable" style="cursor: pointer;" data-placeholder="${t('untitled_routine')}">${escapeHtml(routine.name || t('untitled_routine'))}</h3>
+                ${isSelected ? '<span class="next-routine-badge">▶ Próxima rutina</span>' : ''}
             </div>
             <div class="meal-header-actions">
                 <button class="add-mini-btn start-workout-trigger" style="background:var(--primary); color:#fff; border:none; padding:4px 10px;">${t('start_workout')}</button>
@@ -108,9 +109,19 @@ function attachRoutineEvents(card, routine) {
     const selectBox = card.querySelector('.routine-select-box');
     selectBox.onclick = (e) => {
         e.stopPropagation();
-        if (state.selectedRoutineId !== routine.id) {
-            Logic.selectRoutine(routine.id, renderRoutines);
+        if (state.selectedRoutineId === routine.id) {
+            Utils.showToast('Esta ya es tu próxima rutina');
+            return;
         }
+        // Ya no se marca suelto: se pregunta antes de cambiar la próxima rutina
+        const name = routine.name || t('untitled_routine');
+        Utils.confirmAction(
+            `¿Quieres que «${name}» sea la próxima rutina que harás?`,
+            'Próxima rutina',
+            { okText: 'Sí, elegir', cancelText: 'No' }
+        ).then(ok => {
+            if (ok) Logic.selectRoutine(routine.id, renderRoutines);
+        });
     };
 
     card.querySelector('.add-ex-trigger').onclick = () => Logic.addExercise(routine.id);
