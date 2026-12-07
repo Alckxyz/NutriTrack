@@ -205,7 +205,7 @@ export const translations = {
         no_exercises_found: "No hay ejercicios con ese nombre.",
         in_routines: "En",
         only_history: "Ya no está en ninguna rutina (solo queda su historial)",
-        in_deleted_routine: "Ejercicio antiguo: quedó guardado en una rutina que ya borraste",
+        in_deleted_routine: "Ejercicio antiguo: quedó guardado en una rutina o un plan que ya borraste",
         scanning_old_exercises: "Buscando ejercicios antiguos...",
         rest_running: "Descanso",
         prep_time_label: "Preparación (seg)",

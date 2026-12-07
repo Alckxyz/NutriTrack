@@ -48,10 +48,23 @@ async function scanLeftoverExercises() {
 }
 
 /** Junta los ejercicios por grupo de progresión: dónde están y cuántos entrenamientos tienen. */
+/** Plan de una rutina (las rutinas antiguas sin plan pertenecen al plan principal 'ep1'). */
+function planIdOf(routine) {
+    return routine.planId || 'ep1';
+}
+
+/** Rutinas cuyo plan fue borrado: ya no se ven en ninguna parte de la app. */
+function isOrphanRoutine(routine) {
+    const planIds = new Set((state.exercisePlans || []).map(p => p.id));
+    return !planIds.has(planIdOf(routine));
+}
+
 function collectExercises() {
     const groups = new Map();
+    const planNames = new Map((state.exercisePlans || []).map(p => [p.id, p.name || 'Plan']));
+    const multiplePlans = (state.exercisePlans || []).length > 1;
     const getGroup = (gid, name) => {
-        if (!groups.has(gid)) groups.set(gid, { gid, name, routines: [], instances: [], logCount: 0, leftoverCount: 0, createdMs: 0, modifiedMs: 0 });
+        if (!groups.has(gid)) groups.set(gid, { gid, name, routines: [], instances: [], logCount: 0, leftoverCount: 0, orphanCount: 0, createdMs: 0, modifiedMs: 0 });
         return groups.get(gid);
     };
     // Fecha de creación: la más antigua. Última modificación: la más reciente.
@@ -68,7 +81,12 @@ function collectExercises() {
             g.name = ex.name || g.name; // el nombre actual de la rutina manda
             g.instances.push({ routineId: routine.id, exerciseId: ex.id });
             noteDates(g, ex.createdAt, ex.updatedAt);
-            if (!g.routines.includes(routine.name)) g.routines.push(routine.name || 'Rutina');
+            // Rutina de un plan borrado: no cuenta como "en uso"
+            if (isOrphanRoutine(routine)) { g.orphanCount++; return; }
+            const label = multiplePlans
+                ? `${routine.name || 'Rutina'} (${planNames.get(planIdOf(routine))})`
+                : (routine.name || 'Rutina');
+            if (!g.routines.includes(label)) g.routines.push(label);
         });
     });
 
@@ -178,7 +196,7 @@ export function renderManageExercisesList(refreshUI) {
     exercises.forEach(g => {
         const where = g.routines.length > 0
             ? `${t('in_routines')}: ${g.routines.map(r => Utils.escapeHtml(r)).join(', ')}`
-            : `<span style="color:#ffb74d;">${g.leftoverCount > 0 ? t('in_deleted_routine') : t('only_history')}</span>`;
+            : `<span style="color:#ffb74d;">${(g.leftoverCount > 0 || g.orphanCount > 0) ? t('in_deleted_routine') : t('only_history')}</span>`;
         const history = `${g.logCount} ${g.logCount === 1 ? t('workout_singular') : t('workout_plural')}`;
         // Indicador de uso: verde si está en alguna rutina, gris si no
         const inUse = g.routines.length > 0;
@@ -254,6 +272,14 @@ export async function deleteExerciseCompletely(group) {
         });
 
         await Promise.all(ops);
+
+        // Rutinas de planes borrados que se quedan vacías: se borran también
+        const touched = new Set(group.instances.map(i => i.routineId));
+        const emptyOrphans = state.routines.filter(r => touched.has(r.id) && isOrphanRoutine(r) &&
+            (r.exercises || []).every(ex => group.instances.some(i => i.routineId === r.id && i.exerciseId === ex.id)));
+        await Promise.all(emptyOrphans.map(r => FB.deleteDoc(FB.doc(FB.db, 'users', uid, 'routines', r.id))))
+            .catch(err => console.warn("Could not delete empty orphan routine", err));
+
         const deletedKeys = new Set(group.instances.map(i => i.routineId + '/' + i.exerciseId));
         leftoverExercises = leftoverExercises.filter(ex => !deletedKeys.has(ex.routineId + '/' + ex.id));
         Utils.showToast("🗑️ " + t('exercise_deleted_full'));
