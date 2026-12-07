@@ -214,4 +214,41 @@
         font-size: 1.2rem;
         min-width: 60px;
     }
+
+    /* Cabecera del plan de comidas: título, menú del plan y "Añadir comida" ordenados en filas
+       (antes el título se partía en dos líneas y el botón se salía de la pantalla) */
+    .planner-container .section-header {
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 1rem;
+    }
+    .planner-title-area {
+        width: 100%;
+    }
+    .planner-title-area > div:first-child {
+        width: 100%;
+    }
+    #planner-title {
+        white-space: nowrap;
+        font-size: 1.15rem;
+    }
+    #standard-plans-selector-container:not(.hidden) {
+        flex: 1;
+        min-width: 0;
+    }
+    #standard-plan-select {
+        flex: 1;
+        min-width: 0 !important;
+        width: 100% !important;
+        height: 36px;
+    }
+    #manage-standard-plans-btn {
+        height: 36px;
+        flex-shrink: 0;
+    }
+    #add-meal-btn {
+        width: 100%;
+        padding: 10px;
+        font-size: 0.9rem;
+    }
 }

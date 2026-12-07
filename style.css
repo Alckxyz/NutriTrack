@@ -555,3 +555,22 @@ input:checked + .slider:before {
     background: transparent;
     border: none;
 }
+
+/* Menús desplegables (plan de comidas, plan de entrenamiento...): oscuros como el resto del tema.
+   Antes no tenían estilo y salían blancos, los del sistema. */
+.settings-select {
+    background: var(--input-bg);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+.settings-select option {
+    background: var(--card-bg-deep);
+    color: var(--text);
+}
+#standard-plans-selector-container:not(.hidden) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
