@@ -114,6 +114,29 @@ export function startWorkout(routineId, refreshUI) {
 
 let _pendingSetInfo = null;
 
+/**
+ * Ejercicios por tiempo: segundos que se aguantaron en la serie anterior de este ejercicio
+ * (en el entreno actual; para la primera serie, la misma serie del último entreno). 0 si no hay.
+ */
+export function getPreviousSetTime(exerciseId, setIndex) {
+    const exS = state.activeWorkout?.exercises?.find(e => e.exerciseId === exerciseId);
+    if (exS) {
+        const prev = (exS.sets || [])
+            .filter(s => (s.setIndex ?? 0) < setIndex && Number(s.reps) > 0)
+            .sort((a, b) => (b.setIndex ?? 0) - (a.setIndex ?? 0))[0];
+        if (prev) return Number(prev.reps);
+    }
+    const gid = exS?.exerciseGroupId || exerciseId;
+    for (const log of state.workoutLogs || []) { // del más reciente al más antiguo
+        const e = (log.exercises || []).find(x => (x.exerciseGroupId || x.exerciseId) === gid);
+        if (e && e.sets && e.sets.length) {
+            const s = e.sets.find(x => x.setIndex === setIndex) || e.sets[0];
+            if (Number(s?.reps) > 0) return Number(s.reps);
+        }
+    }
+    return 0;
+}
+
 /** Ejercicios por tiempo: al acabar el tiempo, el descanso empieza ya, antes de llenar los datos. */
 function startRestForSet(exIndex, setIndex) {
     const exSession = state.activeWorkout?.exercises?.[exIndex];
@@ -150,6 +173,11 @@ export function openSetEditor(routineId, exerciseId, setIndex, options = {}) {
     if (options.startRestNow && _pendingSetInfo) {
         restStarted = startRestForSet(exIndex, setIndex);
         _pendingSetInfo.restStarted = restStarted;
+    }
+    // Ejercicio por tiempo cortado antes: se propone el tiempo real aguantado
+    if (options.actualSeconds > 0) {
+        const repsIn = document.getElementById('set-log-reps');
+        if (repsIn) repsIn.value = options.actualSeconds;
     }
 }
 
@@ -223,7 +251,9 @@ async function saveCurrentSet(refreshUI) {
             updates.weight = dominantWeight;
             currentExSession.targetWeight = dominantWeight;
         }
-        if (dominantReps !== currentExSession.targetReps) {
+        // En ejercicios por tiempo NO se cambia la duración objetivo: si una serie se
+        // corta antes (p. ej. 40 s de 60), las siguientes deben seguir siendo de 60 s
+        if (currentExSession.trackingMode !== 'time' && dominantReps !== currentExSession.targetReps) {
             updates.reps = dominantReps;
             currentExSession.targetReps = dominantReps;
         }

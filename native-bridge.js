@@ -90,7 +90,9 @@ export function refreshWorkoutNotification(force = false) {
             ? [countdown.kind === 'rest'
                 ? { at: countdown.endsAt, kind: 'rest' }
                 : { at: countdown.endsAt, kind: 'phase', title: countdown.title || '✅ ¡Tiempo terminado!', text: info.title },
-               ...(countdown.upcoming || []).map(u => ({ at: u.at, kind: 'phase', title: u.title, text: info.title }))]
+               ...(countdown.upcoming || []).map(u => ({ at: u.at, kind: 'phase', title: u.title, text: info.title })),
+               // Marca de la serie anterior: sonido distinto
+               ...(countdown.markers || []).map(m => ({ at: m.at, kind: 'marker', title: m.title, text: info.title }))]
             : [],
         // Avisos al terminar la preparación, el ejercicio y el descanso (Ajustes, apagado por defecto)
         phaseNotify: state.timerPhaseNotify === true,

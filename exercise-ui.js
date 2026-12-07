@@ -184,10 +184,14 @@ function attachExerciseEvents(card, routine) {
                 
                 if (state.activeWorkout && state.activeWorkout.routineId === routine.id) {
                     if (isTime) {
-                        import('./exercise-timer.js').then(m => {
-                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single', prep: ex.prepTime ?? 10 }, 'exercise', () => {
+                        Promise.all([import('./exercise-timer.js'), import('./workout-logic.js')]).then(([m, wl]) => {
+                            // Marca de la serie anterior: suena un aviso distinto al llegar a ese segundo
+                            const prev = wl.getPreviousSetTime(exId, idx);
+                            const marker = prev > 0 && prev < ex.reps ? prev : 0;
+                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single', prep: ex.prepTime ?? 10, marker }, 'exercise', (result) => {
                                 // El descanso empieza ya; la ventana de datos se abre con el tiempo corriendo
-                                import('./workout-logic.js').then(wl => wl.openSetEditor(routine.id, exId, idx, { startRestNow: true }));
+                                // y con el tiempo real aguantado (por si se cortó antes)
+                                wl.openSetEditor(routine.id, exId, idx, { startRestNow: true, actualSeconds: result?.actualSeconds });
                             });
                         });
                     } else {

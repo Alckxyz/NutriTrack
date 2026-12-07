@@ -2,10 +2,12 @@ import { state } from './state.js';
 import { t } from './i18n.js';
 import * as Native from './native-bridge.js';
 
-// Ejercicio por tiempo: fase actual y las que quedan después ({ sec, title }).
+// Ejercicio por tiempo: fase actual y las que quedan después ({ sec, title, marker }).
 // title es el texto del aviso cuando esa fase termina (en la app Android).
-let currentPhaseTitle = '';
+// marker: segundo de la fase en que paraste la serie anterior (aviso con sonido distinto).
+let currentPhase = null;
 let upcomingPhaseSeconds = [];
+const MARKER_TITLE = (s) => `🎯 Llegaste a tu marca anterior (${s} s)`;
 
 /** App Android: informa a la notificación de la cuenta atrás actual y de las fases siguientes. */
 function reportCountdown() {
@@ -13,17 +15,28 @@ function reportCountdown() {
     const label = document.getElementById('timer-type-label')?.textContent || '';
     const endsAt = Date.now() + Math.max(0, remainingSeconds) * 1000;
     const upcoming = [];
+    const markers = [];
     if (currentType === 'exercise') {
+        // Marca de la fase actual (el punto en que quedan "sec - marker" segundos)
+        if (currentPhase?.marker) {
+            const at = endsAt - (currentPhase.sec - currentPhase.marker) * 1000;
+            if (at > Date.now() + 300) markers.push({ at, title: MARKER_TITLE(currentPhase.marker) });
+        }
         let t0 = endsAt;
-        upcomingPhaseSeconds.forEach(p => { t0 += p.sec * 1000; upcoming.push({ at: t0, title: p.title }); });
+        upcomingPhaseSeconds.forEach(p => {
+            if (p.marker) markers.push({ at: t0 + p.marker * 1000, title: MARKER_TITLE(p.marker) });
+            t0 += p.sec * 1000;
+            upcoming.push({ at: t0, title: p.title });
+        });
     }
     Native.setCountdown({
         kind: currentType === 'exercise' ? 'exercise' : 'rest',
         label,
         endsAt,
         paused: isPaused,
-        title: currentType === 'exercise' ? currentPhaseTitle : '',
-        upcoming
+        title: currentType === 'exercise' ? (currentPhase?.title || '') : '',
+        upcoming,
+        markers
     });
 }
 
@@ -56,6 +69,36 @@ function updatePopupRest(finished = false) {
 }
 
 let audioCtx = null;
+
+/**
+ * Aviso de "marca anterior": dos tonos cortos que suben (distinto del pitido normal),
+ * para saber que llegaste al tiempo de la serie anterior.
+ */
+export function playMarkerBeep(volume) {
+    const vol = Math.max(0, Math.min(100, volume ?? state.timerVolume ?? 80)) / 100;
+    if (vol === 0) return;
+    if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    [[0, 1200], [0.16, 1800]].forEach(([offset, freq]) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0, now + offset);
+        gain.gain.linearRampToValueAtTime(vol, now + offset + 0.01);
+        gain.gain.setValueAtTime(vol, now + offset + 0.11);
+        gain.gain.linearRampToValueAtTime(0, now + offset + 0.14);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.15);
+    });
+}
 
 /**
  * Pitido del cronómetro: tres pitidos cortos y fuertes, con el volumen de Ajustes.
@@ -128,8 +171,11 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
         // Preparación configurable por ejercicio (antes fija en 10 s)
         const prepRaw = typeof config === 'object' ? Number(config.prep) : NaN;
         const prep = isNaN(prepRaw) ? 10 : Math.max(0, Math.round(prepRaw));
+        // Segundo en que se paró la serie anterior (0 = sin marca)
+        const markerRaw = typeof config === 'object' ? Number(config.marker) : 0;
+        const marker = markerRaw > 0 && markerRaw < duration ? Math.round(markerRaw) : 0;
 
-        runExerciseSequence(duration, mode, label, runId, prep);
+        runExerciseSequence(duration, mode, label, runId, prep, marker);
     }
 }
 
@@ -142,29 +188,35 @@ function stopTimer() {
     onTimerComplete = null;
     currentType = null;
     upcomingPhaseSeconds = [];
-    currentPhaseTitle = '';
+    currentPhase = null;
     updatePopupRest();
     if (Native.isNativeApp()) Native.clearCountdown();
 }
 
-async function runExerciseSequence(duration, mode, label, runId, prep = 10) {
+async function runExerciseSequence(duration, mode, label, runId, prep = 10, marker = 0) {
     const cancelled = () => runId !== timerRunId;
 
     // Fases del ejercicio, en orden (para avisar a la app de las que vienen)
     const uni = mode === 'unilateral';
     const phases = [];
     if (prep > 0) phases.push({ sec: prep, title: uni ? '▶️ ¡Empieza con el lado izquierdo!' : '▶️ ¡A empezar!' });
-    phases.push({ sec: duration, title: uni ? '✅ Lado izquierdo terminado' : '✅ ¡Tiempo terminado!' });
+    phases.push({ sec: duration, work: true, marker, title: uni ? '✅ Lado izquierdo terminado' : '✅ ¡Tiempo terminado!' });
     if (uni) {
         if (prep > 0) phases.push({ sec: prep, title: '▶️ ¡Sigue con el lado derecho!' });
-        phases.push({ sec: duration, title: '✅ ¡Tiempo terminado!' });
+        phases.push({ sec: duration, work: true, marker, title: '✅ ¡Tiempo terminado!' });
     }
     let phaseIdx = 0;
-    const nextPhase = (seconds) => {
-        currentPhaseTitle = phases[phaseIdx]?.title || '';
+    let lastSkipped = false;
+    const worked = []; // segundos aguantados en cada fase de ejercicio
+    const nextPhase = async (seconds) => {
+        currentPhase = phases[phaseIdx] || null;
         phaseIdx++;
         upcomingPhaseSeconds = phases.slice(phaseIdx);
-        return countdown(seconds);
+        const phase = currentPhase;
+        const elapsed = await countdown(seconds, phase?.work ? phase.marker : 0);
+        lastSkipped = elapsed < seconds;
+        if (phase?.work) worked.push(elapsed);
+        return elapsed;
     };
 
     // 1. Preparación (si es 0, el ejercicio empieza directo)
@@ -194,10 +246,17 @@ async function runExerciseSequence(duration, mode, label, runId, prep = 10) {
         if (cancelled()) return;
     }
 
-    finishTimer();
+    // Tiempo real aguantado (si se cortó antes); en unilateral, el lado más corto
+    const actualSeconds = worked.length ? Math.min(...worked) : duration;
+    // Si la última fase se cortó antes, no es un final "natural": se cancelan sus alarmas
+    finishTimer(!lastSkipped, { actualSeconds });
 }
 
-function countdown(seconds) {
+/**
+ * Cuenta atrás de una fase. Devuelve los segundos que pasaron (menos que "seconds"
+ * si se saltó antes de tiempo). marker: segundo en que suena el aviso de la marca anterior.
+ */
+function countdown(seconds, marker = 0) {
     return new Promise((resolve) => {
         remainingSeconds = seconds;
         updateDisplay();
@@ -206,7 +265,7 @@ function countdown(seconds) {
         skipResolver = () => {
             clearInterval(timerInterval);
             skipResolver = null;
-            resolve();
+            resolve(Math.max(0, seconds - remainingSeconds));
         };
 
         clearInterval(timerInterval);
@@ -214,12 +273,16 @@ function countdown(seconds) {
             if (!isPaused) {
                 remainingSeconds--;
                 updateDisplay();
+                // Marca de la serie anterior (en la app la hace sonar la alarma nativa)
+                if (marker > 0 && seconds - remainingSeconds === marker && remainingSeconds > 0 && !Native.isNativeApp()) {
+                    playMarkerBeep();
+                }
                 if (remainingSeconds <= 0) {
                     clearInterval(timerInterval);
                     skipResolver = null;
                     // En la app el pitido y la vibración los hace la alarma nativa
                     if (!Native.isNativeApp()) playBeep();
-                    resolve();
+                    resolve(seconds);
                 }
             }
         }, 1000);
@@ -246,8 +309,11 @@ function updateDisplay() {
     updatePopupRest();
 }
 
-/** @param {boolean} natural true si el tiempo llegó a cero; false si se saltó */
-function finishTimer(natural = true) {
+/**
+ * @param {boolean} natural true si el tiempo llegó a cero; false si se saltó
+ * @param {object} result datos para quien inició el temporizador (p. ej. { actualSeconds })
+ */
+function finishTimer(natural = true, result = null) {
     clearInterval(timerInterval);
     if (Native.isNativeApp() && natural) {
         // En la app, el final lo hace sonar la alarma nativa (con volumen y vibración
@@ -258,7 +324,7 @@ function finishTimer(natural = true) {
     }
     updatePopupRest(true);
     if (onTimerComplete) {
-        onTimerComplete();
+        onTimerComplete(result);
         onTimerComplete = null;
     }
     // Se oculta a los 2 s, salvo que mientras tanto empiece otro temporizador
