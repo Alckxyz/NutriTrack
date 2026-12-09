@@ -108,6 +108,9 @@ export function getExerciseItemHTML(ex, routine, state) {
         : '';
 
     const isBodyweight = ex.loadMode === 'bodyweight';
+    // Etiqueta junto a los kg: total, por mano o peso corporal
+    const loadModeKey = { external_single: 'weight_tag_single', bodyweight: 'weight_tag_bodyweight' }[ex.loadMode] || 'weight_tag_total';
+    const weightTagHtml = `<small class="weight-type-tag">${t(loadModeKey)}</small>`;
     const suggestionBtn = suggestion ? `
         <button class="view-suggestion-btn" 
                 style="background: rgba(var(--secondary-rgb), 0.1); border: 1px solid var(--secondary); border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; padding: 0;" 
@@ -132,7 +135,7 @@ export function getExerciseItemHTML(ex, routine, state) {
                 <div class="exercise-config">
                     <span><strong>${ex.sets}</strong> ${t('sets')}</span>
                     <span><strong>${ex.reps}</strong> ${isTime ? 'seg' : t('reps')}</span>
-                    ${ex.loadMode !== 'bodyweight' ? `<span><strong>${ex.weight}</strong> ${unitLabel}${weightPerPlateInfo}</span>` : ''}
+                    ${!isBodyweight ? `<span><strong>${ex.weight}</strong> ${unitLabel} ${weightTagHtml}${weightPerPlateInfo}</span>` : `<span>${weightTagHtml}</span>`}
                 </div>
                 ${isUnilateral ? `<div style="font-size:0.65rem; color:var(--secondary); margin-top:2px;">🔄 ${t('time_mode_unilateral')}</div>` : ''}
                 ${lastTopSetHtml}

@@ -152,7 +152,9 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
     const lastLoggedSet = currentExSession.sets[currentExSession.sets.length - 1];
     
     const unitLabel = exercise.weightUnit === 'plates' ? t('unit_plates') : 'kg';
-    if (weightLabel) weightLabel.textContent = `${t('weight')} (${unitLabel})`;
+    // En ejercicios de peso corporal el campo es lastre extra, así que no se añade etiqueta
+    const weightTag = exercise.loadMode === 'bodyweight' ? '' : `, ${t(exercise.loadMode === 'external_single' ? 'weight_tag_single' : 'weight_tag_total')}`;
+    if (weightLabel) weightLabel.textContent = `${t('weight')} (${unitLabel}${weightTag})`;
     
     const updateTotalWeightDisplay = () => {
         const plates = parseFloat(weightIn.value) || 0;
