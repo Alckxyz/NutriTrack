@@ -27,6 +27,12 @@ function readPrepTime() {
     return isNaN(val) ? 10 : Math.max(0, Math.min(120, val));
 }
 
+/** Segundos que se restan si se para el cronómetro antes de tiempo (0-30, por defecto 3). */
+function readStopDelay() {
+    const val = parseInt(document.getElementById('ex-stop-delay')?.value);
+    return isNaN(val) ? 3 : Math.max(0, Math.min(30, val));
+}
+
 /** Busca un ejercicio ya creado con ese nombre (sin importar mayúsculas). */
 function findExistingByName(name) {
     const key = String(name || '').trim().toLowerCase();
@@ -56,6 +62,7 @@ function fillFormWithExercise(ex) {
     setVal('ex-tracking-mode', ex.trackingMode || 'reps');
     setVal('ex-time-mode', ex.timeMode || 'single');
     setVal('ex-prep-time', ex.prepTime ?? 10);
+    setVal('ex-stop-delay', ex.stopDelay ?? 3);
     if (ex.restBetweenSets != null) dom.exRestSets.value = (ex.restBetweenSets / 60).toFixed(1).replace(/\.0$/, '');
     if (ex.restBetweenExercises != null) dom.exRestExercises.value = (ex.restBetweenExercises / 60).toFixed(1).replace(/\.0$/, '');
 
@@ -204,6 +211,8 @@ export function editExercise(routineId, exerciseId) {
             if (tmSelect) tmSelect.value = ex.timeMode || 'single';
             const prepIn = document.getElementById('ex-prep-time');
             if (prepIn) prepIn.value = ex.prepTime ?? 10;
+            const stopIn = document.getElementById('ex-stop-delay');
+            if (stopIn) stopIn.value = ex.stopDelay ?? 3;
         }
         
         trackingModeSelect.onchange = () => {
@@ -247,6 +256,7 @@ export async function handleExerciseSubmit(e, refreshUI) {
         trackingMode: document.getElementById('ex-tracking-mode').value,
         timeMode: document.getElementById('ex-time-mode').value,
         prepTime: readPrepTime(),
+        stopDelay: readStopDelay(),
         loadMode: document.getElementById('ex-load-mode').value,
         loadMultiplier: document.getElementById('ex-load-mode').value === 'external_single' ? 2 : 1,
         restBetweenSets: Math.round(parseFloat(dom.exRestSets.value) * 60) || 60,

@@ -262,7 +262,7 @@ function attachExerciseEvents(card, routine) {
                             // Marca de la serie anterior: suena un aviso distinto al llegar a ese segundo
                             const prev = wl.getPreviousSetTime(exId, idx);
                             const marker = prev > 0 && prev < ex.reps ? prev : 0;
-                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single', prep: ex.prepTime ?? 10, marker }, 'exercise', (result) => {
+                            m.startTimer({ duration: ex.reps, mode: ex.timeMode || 'single', prep: ex.prepTime ?? 10, stopDelay: ex.stopDelay ?? 3, marker }, 'exercise', (result) => {
                                 // El descanso empieza ya; la ventana de datos se abre con el tiempo corriendo
                                 // y con el tiempo real aguantado (por si se cortó antes)
                                 wl.openSetEditor(routine.id, exId, idx, { startRestNow: true, actualSeconds: result?.actualSeconds });

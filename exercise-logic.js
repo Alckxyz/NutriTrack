@@ -53,7 +53,6 @@ function initExerciseSettings(refreshUI) {
             if (volRange) { volRange.value = state.timerVolume ?? 80; showVolume(); }
             if (vibrateCheck) vibrateCheck.checked = state.timerVibrate !== false;
             if (phaseNotifyCheck) phaseNotifyCheck.checked = state.timerPhaseNotify === true;
-            if (stopDelayInput) stopDelayInput.value = state.timerStopDelay ?? 3;
             modal.style.display = 'block';
         };
     }
@@ -61,17 +60,6 @@ function initExerciseSettings(refreshUI) {
     if (timerCheck) {
         timerCheck.onchange = (e) => {
             state.timerEnabled = e.target.checked;
-            saveState();
-        };
-    }
-
-    // Segundos que se restan al parar antes un ejercicio por tiempo
-    const stopDelayInput = document.getElementById('timer-stop-delay-input');
-    if (stopDelayInput) {
-        stopDelayInput.onchange = () => {
-            const v = parseInt(stopDelayInput.value, 10);
-            state.timerStopDelay = Number.isFinite(v) ? Math.max(0, Math.min(30, v)) : 3;
-            stopDelayInput.value = state.timerStopDelay;
             saveState();
         };
     }
@@ -142,6 +130,7 @@ function initExerciseSettings(refreshUI) {
                     minReps: ex.minReps ?? null, maxReps: ex.maxReps ?? null,
                     weightUnit: ex.weightUnit || 'kg', weightPerPlate: ex.weightPerPlate ?? null,
                     trackingMode: ex.trackingMode || 'reps', timeMode: ex.timeMode || 'single', prepTime: ex.prepTime ?? 10,
+                    stopDelay: ex.stopDelay ?? 3,
                     partialRepsEnabled: !!ex.partialRepsEnabled,
                     loadMode: ex.loadMode || 'external_total', loadMultiplier: ex.loadMultiplier || 1,
                     restBetweenSets: ex.restBetweenSets, restBetweenExercises: ex.restBetweenExercises

@@ -234,7 +234,10 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
         const markerRaw = typeof config === 'object' ? Number(config.marker) : 0;
         const marker = markerRaw > 0 && markerRaw < duration ? Math.round(markerRaw) : 0;
 
-        runExerciseSequence(duration, mode, label, runId, prep, marker);
+        // Descuento al parar antes: lo configura cada ejercicio (por defecto 3 s)
+        const stopDelay = normalizeStopDelay(typeof config === 'object' ? config.stopDelay : null);
+
+        runExerciseSequence(duration, mode, label, runId, prep, marker, stopDelay);
     }
 }
 
@@ -255,12 +258,12 @@ function stopTimer() {
 }
 
 /** Segundos que se restan al tiempo aguantado cuando se para el cronómetro antes (0-30). */
-function getStopDelay() {
-    const v = Number(state.timerStopDelay);
-    return Number.isFinite(v) ? Math.max(0, Math.min(30, Math.round(v))) : 3;
+function normalizeStopDelay(raw) {
+    const v = Number(raw);
+    return raw != null && Number.isFinite(v) ? Math.max(0, Math.min(30, Math.round(v))) : 3;
 }
 
-async function runExerciseSequence(duration, mode, label, runId, prep = 10, marker = 0) {
+async function runExerciseSequence(duration, mode, label, runId, prep = 10, marker = 0, stopDelay = 3) {
     const cancelled = () => runId !== timerRunId;
 
     // Fases del ejercicio, en orden (para avisar a la app de las que vienen)
@@ -288,8 +291,8 @@ async function runExerciseSequence(duration, mode, label, runId, prep = 10, mark
         nextStart = lastSkipped ? Date.now() : phaseEndsAt;
         if (phase?.work) {
             // Si se paró antes de tiempo, se descuenta lo que se tarda en dejar el
-            // ejercicio y tomar el móvil (Ajustes > "Descontar al parar antes")
-            worked.push(lastSkipped ? Math.max(0, elapsed - getStopDelay()) : elapsed);
+            // ejercicio y tomar el móvil (se configura en cada ejercicio)
+            worked.push(lastSkipped ? Math.max(0, elapsed - stopDelay) : elapsed);
         }
         return elapsed;
     };
