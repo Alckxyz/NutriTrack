@@ -85,11 +85,29 @@ function syncRemaining() {
     remainingSeconds = Math.max(0, Math.ceil((phaseEndsAt - Date.now()) / 1000));
 }
 
-// Al volver a la app, ponerse al día al instante (sin esperar al siguiente tic)
+// Al volver a la app, ponerse al día al instante (sin esperar al siguiente tic).
+// Si el tiempo ya terminó (y sonó la alarma) mientras estabas fuera, el
+// cronómetro se quita al momento en vez de verse un instante en 00:00.
 document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && currentTick) currentTick();
+    if (document.hidden) return;
+    if (currentTick) currentTick();
+    if (timerFinished) hideTimerNow();
 });
-window.addEventListener('focus', () => { if (currentTick) currentTick(); });
+window.addEventListener('focus', () => {
+    if (currentTick) currentTick();
+    if (timerFinished) hideTimerNow();
+});
+
+// true cuando el último temporizador ya terminó y solo falta ocultarlo
+let timerFinished = false;
+
+/** Oculta el cronómetro ya terminado sin esperar los 2 s. */
+function hideTimerNow() {
+    clearTimeout(hideTimeout);
+    timerFinished = false;
+    const timerUI = document.getElementById('rest-timer-ui');
+    if (timerUI) timerUI.classList.add('hidden');
+}
 
 /** Muestra el descanso dentro de la ventana de datos de la serie (el flotante queda detrás). */
 function updatePopupRest(finished = false) {
@@ -228,6 +246,7 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
     if (!timerUI || !display || !label) return;
 
     stopTimer();
+    timerFinished = false;
     const runId = timerRunId;
     currentType = type;
     isPaused = false;
@@ -433,11 +452,13 @@ function finishTimer(natural = true, result = null) {
     clearInterval(timerInterval);
     currentTick = null;
     clearSavedRest();
+    // Terminó hace rato: la app estaba congelada en segundo plano y se pone al día al volver
+    const endedLate = natural && phaseEndsAt > 0 && Date.now() - phaseEndsAt > 1500;
     if (Native.isNativeApp() && natural) {
         // En la app, el final lo hace sonar la alarma nativa (con volumen y vibración
         // de Ajustes). No se cancela aquí para no adelantarse a ella.
     } else {
-        playBeep();
+        if (!endedLate) playBeep(); // no pitar tarde al volver a la pestaña
         if (Native.isNativeApp()) Native.clearCountdown();
     }
     updatePopupRest(true);
@@ -445,12 +466,16 @@ function finishTimer(natural = true, result = null) {
         onTimerComplete(result);
         onTimerComplete = null;
     }
+    timerFinished = true;
+    // Si terminó mientras estabas fuera (pantalla apagada u otra app), al volver no
+    // se muestra un cronómetro en 00:00: se quita ya
+    if (endedLate || document.hidden) {
+        hideTimerNow();
+        return;
+    }
     // Se oculta a los 2 s, salvo que mientras tanto empiece otro temporizador
     clearTimeout(hideTimeout);
-    hideTimeout = setTimeout(() => {
-        const timerUI = document.getElementById('rest-timer-ui');
-        if (timerUI) timerUI.classList.add('hidden');
-    }, 2000);
+    hideTimeout = setTimeout(hideTimerNow, 2000);
 }
 
 export function initTimerUI() {

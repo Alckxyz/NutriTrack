@@ -119,6 +119,8 @@ export function startWorkout(routineId, refreshUI) {
         }))
     };
 
+    // Al empezar, la rutina se despliega para ver los ejercicios que toca hacer
+    state.expandedRoutines.add(routine.id);
     persistActiveWorkout();
     if (refreshUI) refreshUI();
     Utils.showToast("🚀 " + t('workout_in_progress'));
