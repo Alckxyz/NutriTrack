@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import { saveWorkout } from './workout-db.js';
 import { openFinishWorkoutModal, setupSetEditorUI } from './workout-ui-session.js';
+import { buildWorkoutSummary, celebrateWorkout } from './workout-celebration.js';
 
 export function initWorkoutLogic(refreshUI) {
     const cancelBtn = document.getElementById('cancel-workout-btn');
@@ -67,12 +68,17 @@ export async function finishWorkout(refreshUI) {
     }
     isFinishing = true;
     try {
+        // Resumen para el festejo: antes de guardar, para comparar con la sesión anterior y no con esta
+        let summary = null;
+        try { summary = buildWorkoutSummary(); } catch (e) { console.warn('No se pudo preparar el resumen', e); }
         const success = await saveWorkout(); // muestra "Entrenamiento guardado" o el error
         if (success) {
             state.activeWorkout = null;
             persistActiveWorkout();
             const sessionModal = document.getElementById('workout-session-modal');
             if (sessionModal) sessionModal.style.display = 'none';
+            // Sonido de festejo y ventana de felicitación con los datos del entreno
+            if (summary && summary.exercises.length > 0) celebrateWorkout(summary);
         }
     } finally {
         isFinishing = false;

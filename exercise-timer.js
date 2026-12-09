@@ -156,6 +156,45 @@ export function playBeep(volume) {
 }
 
 /**
+ * Sonido de festejo al terminar la rutina: arpegio que sube (Do-Mi-Sol-Do),
+ * un acorde final y dos destellos agudos. Con el volumen de Ajustes.
+ * En la app Android se usa el sonido nativo (respeta los auriculares como el pitido);
+ * este es el del navegador y el de reserva si la app no tiene aún el sonido nativo.
+ */
+export function playCelebrationSound(volume) {
+    const vol = Math.max(0, Math.min(100, volume ?? state.timerVolume ?? 80)) / 100;
+    if (vol === 0) return;
+    if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime + 0.02;
+    // [inicio, duración, frecuencia, intensidad]
+    const notes = [
+        [0.00, 0.16, 523.25, 0.8], [0.12, 0.16, 659.25, 0.8], [0.24, 0.16, 783.99, 0.8],
+        [0.36, 0.95, 1046.50, 0.9], [0.48, 0.80, 783.99, 0.5], [0.48, 0.80, 659.25, 0.5],
+        [0.66, 0.14, 1318.51, 0.45], [0.78, 0.55, 1567.98, 0.45]
+    ];
+    notes.forEach(([offset, length, freq, level]) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'triangle';
+        const start = now + offset;
+        const peak = Math.max(0.0001, vol * level * 0.6);
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(peak, start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+        osc.start(start);
+        osc.stop(start + length + 0.05);
+    });
+}
+
+/**
  * Starts a sequenced timer logic.
  * @param {number|object} config Seconds or object { duration, mode: 'single'|'unilateral' }
  */

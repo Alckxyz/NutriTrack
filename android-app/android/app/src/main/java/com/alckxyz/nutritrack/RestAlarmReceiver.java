@@ -21,6 +21,7 @@ import android.os.VibratorManager;
  * - kind "rest": fin del descanso → pitido, vibración y notificación que lleva a la app.
  * - kind "phase": fin de la preparación o del tiempo de un ejercicio → pitido y vibración.
  * - kind "marker": llegaste al tiempo de la serie anterior → dos tonos agudos que suben (sonido distinto).
+ * - kind "celebrate": terminaste la rutina → sonido de festejo (solo sonido).
  * El pitido lo genera la app (tres pitidos como en la web) con el volumen de Ajustes.
  * Así suena aunque la app esté en segundo plano.
  * - Con auriculares conectados: como sonido multimedia, para que suene solo por ellos
@@ -38,6 +39,21 @@ public class RestAlarmReceiver extends BroadcastReceiver {
         final Context ctx = context.getApplicationContext();
 
         String kind = intent.getStringExtra("kind");
+
+        // Festejo al terminar la rutina: solo el sonido (sin vibración ni aviso)
+        if ("celebrate".equals(kind)) {
+            int vol = intent.getIntExtra("volume", 80);
+            final AudioTrack fanfare = vol <= 0 ? null : playFanfare(ctx, vol);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (fanfare != null) {
+                    try { fanfare.stop(); } catch (IllegalStateException ignored) { }
+                    fanfare.release();
+                }
+                pending.finish();
+            }, 2000);
+            return;
+        }
+
         boolean isMarker = "marker".equals(kind);
         boolean isRest = !isMarker && !"phase".equals(kind);
         String title = intent.getStringExtra("title");
@@ -88,6 +104,43 @@ public class RestAlarmReceiver extends BroadcastReceiver {
         addTone(pcm, rate, 0.0, 0.12, 1200, false);
         addTone(pcm, rate, 0.16, 0.12, 1800, false);
         return play(ctx, pcm, rate, volume);
+    }
+
+    /**
+     * Festejo al terminar la rutina (igual que en la web): arpegio que sube Do-Mi-Sol-Do,
+     * acorde final y dos destellos agudos. Tonos suaves que se apagan poco a poco.
+     */
+    private AudioTrack playFanfare(Context ctx, int volume) {
+        final int rate = 44100;
+        float[] mix = new float[(int) (rate * 1.45)];
+        // {inicio, duración, frecuencia, intensidad}
+        double[][] notes = {
+                {0.00, 0.16, 523.25, 0.8}, {0.12, 0.16, 659.25, 0.8}, {0.24, 0.16, 783.99, 0.8},
+                {0.36, 0.95, 1046.50, 0.9}, {0.48, 0.80, 783.99, 0.5}, {0.48, 0.80, 659.25, 0.5},
+                {0.66, 0.14, 1318.51, 0.45}, {0.78, 0.55, 1567.98, 0.45}
+        };
+        for (double[] n : notes) addBell(mix, rate, n[0], n[1], n[2], n[3]);
+        float max = 0f;
+        for (float v : mix) max = Math.max(max, Math.abs(v));
+        float scale = max > 0 ? (Short.MAX_VALUE * 0.8f) / max : 0f;
+        short[] pcm = new short[mix.length];
+        for (int i = 0; i < mix.length; i++) pcm[i] = (short) (mix[i] * scale);
+        return play(ctx, pcm, rate, volume);
+    }
+
+    /** Suma al búfer un tono con armónicos, ataque rápido y caída exponencial. */
+    private void addBell(float[] mix, int rate, double start, double length, double freq, double level) {
+        int from = (int) (start * rate);
+        int to = Math.min(mix.length, from + (int) (length * rate));
+        for (int i = from; i < to; i++) {
+            double t = (double) (i - from) / rate;
+            double attack = Math.min(1.0, t / 0.01);
+            double release = Math.min(1.0, (to - i) / (rate * 0.02)); // sin chasquido al final
+            double env = attack * release * Math.exp(-4.0 * t / length);
+            double w = 2 * Math.PI * freq * t;
+            double s = Math.sin(w) + 0.3 * Math.sin(2 * w) + 0.12 * Math.sin(3 * w);
+            mix[i] += (float) (level * env * s);
+        }
     }
 
     /** Escribe un tono en el búfer: onda cuadrada (más fuerte) o triangular (más suave y distinta). */

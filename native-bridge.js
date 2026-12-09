@@ -120,6 +120,21 @@ export function testNativeAlarm(volume, vibrate) {
     return true;
 }
 
+/**
+ * Sonido de festejo nativo al terminar la rutina (con auriculares suena solo por ellos,
+ * como el pitido). Devuelve false si no se pudo (navegador o app sin actualizar).
+ */
+export async function playNativeCelebration(volume) {
+    const notify = plugin('WorkoutNotify');
+    if (!notify || typeof notify.celebrate !== 'function') return false;
+    try {
+        await notify.celebrate({ volume });
+        return true;
+    } catch (e) {
+        return false; // la app instalada es anterior y no tiene este sonido
+    }
+}
+
 // ---- Inicio de sesión con Google dentro de la app ----
 
 /** Devuelve el idToken de Google elegido en Android (o lanza error / 'cancelled'). */

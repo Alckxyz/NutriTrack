@@ -1,6 +1,7 @@
 package com.alckxyz.nutritrack;
 
 import android.content.Context;
+import android.content.Intent;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -23,6 +24,7 @@ import java.util.List;
  *     o "phase" (fin de la preparación o del tiempo de un ejercicio)
  * stop()
  * testAlarm({ volume, vibrate })
+ * celebrate({ volume }): sonido de festejo al terminar la rutina
  */
 @CapacitorPlugin(name = "WorkoutNotify")
 public class WorkoutNotifyPlugin extends Plugin {
@@ -85,6 +87,17 @@ public class WorkoutNotifyPlugin extends Plugin {
         int volume = call.getInt("volume", 80);
         boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
         WorkoutNotifications.testAlarm(getContext(), volume, vibrate);
+        call.resolve();
+    }
+
+    /** Sonido de festejo al terminar la rutina (sin vibración ni aviso). */
+    @PluginMethod
+    public void celebrate(PluginCall call) {
+        Context ctx = getContext();
+        Intent intent = new Intent(ctx, RestAlarmReceiver.class);
+        intent.putExtra("kind", "celebrate");
+        intent.putExtra("volume", call.getInt("volume", 80));
+        ctx.sendBroadcast(intent);
         call.resolve();
     }
 
