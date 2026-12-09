@@ -21,6 +21,11 @@ function updateExerciseNamesDatalist() {
     });
 }
 
+// Al tocar el campo "Descuento (seg)" sale un aviso breve explicando qué es
+document.addEventListener('focusin', (e) => {
+    if (e.target?.id === 'ex-stop-delay') Utils.showToast('⏱️ ' + t('stop_delay_hint'));
+});
+
 /** Muestra u oculta los campos que solo aplican a ejercicios por tiempo. */
 function setTimeFieldsVisible(visible) {
     document.querySelectorAll('#time-mode-group, #prep-time-group').forEach(el => el.classList.toggle('hidden', !visible));

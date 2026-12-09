@@ -210,6 +210,7 @@ export const translations = {
         rest_running: "Descanso",
         prep_time_label: "Preparación (seg)",
         stop_delay_label: "Descuento (seg)",
+        stop_delay_hint: "Segundos que se restan si paras el cronómetro antes de tiempo",
         timer_volume_label: "Volumen del cronómetro",
         timer_volume_test: "Probar",
         timer_vibrate_label: "Vibrar con la alarma de descanso",
