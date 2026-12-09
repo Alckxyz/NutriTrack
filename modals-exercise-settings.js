@@ -28,6 +28,13 @@ export const exerciseSettingsModals = `
                         <button id="timer-volume-test" class="secondary-btn" type="button" style="padding: 6px 10px;" data-t="timer_volume_test">Probar</button>
                     </div>
                 </div>
+                <div class="form-group" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+                    <label for="timer-stop-delay-input" style="margin-bottom: 0;">
+                        <span data-t="timer_stop_delay_label">Descontar al parar antes (seg)</span><br>
+                        <small style="color: var(--text-light);" data-t="timer_stop_delay_hint">En ejercicios por tiempo, si paras el cronómetro antes de que termine, se resta este tiempo (lo que tardas en tomar el móvil). Pon 0 para no restar nada</small>
+                    </label>
+                    <input type="number" id="timer-stop-delay-input" min="0" max="30" step="1" value="3" inputmode="numeric" style="width: 70px; text-align: center;">
+                </div>
                 <!-- Solo en la app Android -->
                 <div id="timer-phase-notify-row" class="form-group hidden" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--input-bg); padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
                     <label for="timer-phase-notify-checkbox" style="margin-bottom: 0;">

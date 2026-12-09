@@ -189,7 +189,7 @@ export function openSetEditor(routineId, exerciseId, setIndex, options = {}) {
         _pendingSetInfo.cancelRestOnCancel = restStarted && !!options.cancelRestOnCancel;
     }
     // Ejercicio por tiempo cortado antes: se propone el tiempo real aguantado
-    if (options.actualSeconds > 0) {
+    if (typeof options.actualSeconds === 'number' && options.actualSeconds >= 0) {
         const repsIn = document.getElementById('set-log-reps');
         if (repsIn) repsIn.value = options.actualSeconds;
     }

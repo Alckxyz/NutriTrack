@@ -254,6 +254,12 @@ function stopTimer() {
     if (Native.isNativeApp()) Native.clearCountdown();
 }
 
+/** Segundos que se restan al tiempo aguantado cuando se para el cronómetro antes (0-30). */
+function getStopDelay() {
+    const v = Number(state.timerStopDelay);
+    return Number.isFinite(v) ? Math.max(0, Math.min(30, Math.round(v))) : 3;
+}
+
 async function runExerciseSequence(duration, mode, label, runId, prep = 10, marker = 0) {
     const cancelled = () => runId !== timerRunId;
 
@@ -280,7 +286,11 @@ async function runExerciseSequence(duration, mode, label, runId, prep = 10, mark
         const elapsed = await countdown(seconds, phase?.work ? phase.marker : 0, nextStart);
         lastSkipped = elapsed < seconds;
         nextStart = lastSkipped ? Date.now() : phaseEndsAt;
-        if (phase?.work) worked.push(elapsed);
+        if (phase?.work) {
+            // Si se paró antes de tiempo, se descuenta lo que se tarda en dejar el
+            // ejercicio y tomar el móvil (Ajustes > "Descontar al parar antes")
+            worked.push(lastSkipped ? Math.max(0, elapsed - getStopDelay()) : elapsed);
+        }
         return elapsed;
     };
 

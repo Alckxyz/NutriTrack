@@ -53,6 +53,7 @@ function initExerciseSettings(refreshUI) {
             if (volRange) { volRange.value = state.timerVolume ?? 80; showVolume(); }
             if (vibrateCheck) vibrateCheck.checked = state.timerVibrate !== false;
             if (phaseNotifyCheck) phaseNotifyCheck.checked = state.timerPhaseNotify === true;
+            if (stopDelayInput) stopDelayInput.value = state.timerStopDelay ?? 3;
             modal.style.display = 'block';
         };
     }
@@ -60,6 +61,17 @@ function initExerciseSettings(refreshUI) {
     if (timerCheck) {
         timerCheck.onchange = (e) => {
             state.timerEnabled = e.target.checked;
+            saveState();
+        };
+    }
+
+    // Segundos que se restan al parar antes un ejercicio por tiempo
+    const stopDelayInput = document.getElementById('timer-stop-delay-input');
+    if (stopDelayInput) {
+        stopDelayInput.onchange = () => {
+            const v = parseInt(stopDelayInput.value, 10);
+            state.timerStopDelay = Number.isFinite(v) ? Math.max(0, Math.min(30, v)) : 3;
+            stopDelayInput.value = state.timerStopDelay;
             saveState();
         };
     }

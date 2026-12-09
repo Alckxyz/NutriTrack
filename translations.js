@@ -212,6 +212,8 @@ export const translations = {
         timer_volume_label: "Volumen del cronómetro",
         timer_volume_test: "Probar",
         timer_vibrate_label: "Vibrar con la alarma de descanso",
+        timer_stop_delay_label: "Descontar al parar antes (seg)",
+        timer_stop_delay_hint: "En ejercicios por tiempo, si paras el cronómetro antes de que termine, se resta este tiempo (lo que tardas en tomar el móvil). Pon 0 para no restar nada",
         timer_phase_notify_label: "Avisos al terminar la preparación, el ejercicio y el descanso",
         timer_phase_notify_hint: "Se borran solos a los 5 segundos. El sonido y la vibración suenan igual aunque esté apagado",
         rest_finished: "¡Descanso terminado!",
