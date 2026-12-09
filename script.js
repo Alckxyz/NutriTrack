@@ -13,7 +13,8 @@ import * as AuthLogic from './auth-logic.js';
 import * as SettingsLogic from './settings-logic.js';
 import * as ExerciseLogic from './exercise-logic.js';
 import * as ExerciseUI from './exercise-ui.js';
-import { initTimerUI } from './exercise-timer.js';
+import { initTimerUI, restoreRestTimer } from './exercise-timer.js';
+import { initAppResume } from './app-resume.js';
 
 // --- DOM Injection ---
 if (dom.modalsOutlet) {
@@ -195,5 +196,8 @@ initTimerUI();
 setupGlobalUI();
 
 refreshUI();
+// Si Android cerró la app mientras estabas fuera: volver a la pestaña y al descanso de antes
+initAppResume();
+restoreRestTimer();
 Nutrients.updateNutrientSuggestions();
 initSharedFoodSync(refreshUI);

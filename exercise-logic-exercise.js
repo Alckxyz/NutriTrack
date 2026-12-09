@@ -21,9 +21,15 @@ function updateExerciseNamesDatalist() {
     });
 }
 
-// Al tocar el campo "Descuento (seg)" sale un aviso breve explicando qué es
+// Al tocar el campo "Descuento (seg)" aparece un momento, encima del título, una explicación breve
+let stopDelayHintTimer = null;
 document.addEventListener('focusin', (e) => {
-    if (e.target?.id === 'ex-stop-delay') Utils.showToast('⏱️ ' + t('stop_delay_hint'));
+    if (e.target?.id !== 'ex-stop-delay') return;
+    const hint = document.getElementById('ex-stop-delay-hint');
+    if (!hint) return;
+    hint.style.opacity = '1';
+    clearTimeout(stopDelayHintTimer);
+    stopDelayHintTimer = setTimeout(() => { hint.style.opacity = '0'; }, 2500);
 });
 
 /** Muestra u oculta los campos que solo aplican a ejercicios por tiempo. */

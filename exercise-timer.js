@@ -53,6 +53,25 @@ let timerRunId = 0;
 // Tipo del temporizador actual ('sets', 'exercises', 'exercise' o null)
 let currentType = null;
 
+// Descanso en curso guardado en el móvil: si Android cierra la app mientras estás
+// fuera, al volver se recupera el descanso con el tiempo que le quede.
+const REST_KEY = 'nutritrack_rest_timer';
+const isRestType = (type) => type === 'sets' || type === 'exercises';
+
+function clearSavedRest() {
+    try { localStorage.removeItem(REST_KEY); } catch (e) { /* nada */ }
+}
+
+function saveRest() {
+    if (!isRestType(currentType)) { clearSavedRest(); return; }
+    const remainingMs = isPaused ? pausedRemainingMs : Math.max(0, phaseEndsAt - Date.now());
+    try {
+        localStorage.setItem(REST_KEY, JSON.stringify({
+            type: currentType, endsAt: phaseEndsAt, paused: isPaused, remainingMs, savedAt: Date.now()
+        }));
+    } catch (e) { /* nada */ }
+}
+
 // El tiempo se calcula con la hora real (Date.now()) y no restando 1 cada segundo:
 // cuando sales de la app, Android congela los intervalos y antes el cronómetro
 // "perdía" ese rato. Ahora, al volver, se pone al día solo.
@@ -223,6 +242,7 @@ export function startTimer(config, type = 'sets', onFinishCallback = null) {
         updateDisplay();
         startInternalInterval();
         reportCountdown();
+        saveRest();
     } else {
         // Temporizador de ejercicio con preparación previa
         const duration = typeof config === 'number' ? config : config.duration;
@@ -253,6 +273,7 @@ function stopTimer() {
     currentPhase = null;
     currentTick = null;
     phaseEndsAt = 0;
+    clearSavedRest();
     updatePopupRest();
     if (Native.isNativeApp()) Native.clearCountdown();
 }
@@ -411,6 +432,7 @@ function updateDisplay() {
 function finishTimer(natural = true, result = null) {
     clearInterval(timerInterval);
     currentTick = null;
+    clearSavedRest();
     if (Native.isNativeApp() && natural) {
         // En la app, el final lo hace sonar la alarma nativa (con volumen y vibración
         // de Ajustes). No se cancela aquí para no adelantarse a ella.
@@ -452,6 +474,7 @@ export function initTimerUI() {
         toggleBtn.textContent = isPaused ? '▶' : '⏸';
         updatePopupRest();
         reportCountdown(); // en pausa no corre el cronómetro de la notificación ni la alarma
+        saveRest();
     };
 
     if (skipBtn) {
@@ -482,4 +505,47 @@ export function cancelTimer() {
     stopTimer();
     const timerUI = document.getElementById('rest-timer-ui');
     if (timerUI) timerUI.classList.add('hidden');
+}
+
+/**
+ * Al abrir la app: si había un descanso en marcha (Android cerró la app mientras
+ * estabas fuera), lo vuelve a mostrar con el tiempo que le queda.
+ * Si el descanso ya terminó mientras tanto, no hace nada (ya sonó la alarma).
+ */
+export function restoreRestTimer() {
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(REST_KEY) || 'null'); } catch (e) { snap = null; }
+    if (!snap || currentType) return;
+
+    const now = Date.now();
+    const stillRunning = snap.paused ? snap.remainingMs > 0 : snap.endsAt > now;
+    const recent = now - (snap.savedAt || 0) < 6 * 60 * 60 * 1000;
+    if (!isRestType(snap.type) || !stillRunning || !recent) { clearSavedRest(); return; }
+
+    const timerUI = document.getElementById('rest-timer-ui');
+    const label = document.getElementById('timer-type-label');
+    const toggleBtn = document.getElementById('timer-toggle-btn');
+    if (!timerUI || !label || !document.getElementById('timer-display')) return;
+
+    currentType = snap.type;
+    isPaused = false;
+    onTimerComplete = null;
+    label.textContent = snap.type === 'sets' ? t('timer_set_rest') : t('timer_ex_rest');
+    timerUI.classList.remove('hidden');
+
+    if (snap.paused) {
+        remainingSeconds = Math.ceil(snap.remainingMs / 1000);
+        startInternalInterval();
+        isPaused = true;
+        pausedRemainingMs = snap.remainingMs;
+    } else {
+        remainingSeconds = Math.ceil((snap.endsAt - now) / 1000);
+        startInternalInterval();
+        phaseEndsAt = snap.endsAt; // la hora de fin exacta de antes
+        syncRemaining();
+    }
+    if (toggleBtn) toggleBtn.textContent = isPaused ? '▶' : '⏸';
+    updateDisplay();
+    reportCountdown();
+    saveRest();
 }

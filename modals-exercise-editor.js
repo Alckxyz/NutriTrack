@@ -70,7 +70,11 @@ export const editorModals = `
                             <option value="single" data-t="time_mode_single">Un solo cronómetro</option>
                             <option value="unilateral" data-t="time_mode_unilateral">Dos (Unilateral)</option>
                         </select>
-                        <label for="ex-stop-delay" data-t="stop_delay_label" style="margin-top: 8px; display: block;">Descuento (seg)</label>
+                        <div style="position: relative;">
+                            <!-- Explicación breve: aparece encima del título al tocar el campo -->
+                            <small id="ex-stop-delay-hint" data-t="stop_delay_hint" style="position: absolute; left: 0; right: 0; bottom: calc(100% - 6px); font-size: 0.72rem; line-height: 1.2; color: var(--text-light); background: var(--card-bg-alt); padding: 2px 4px; border-radius: 4px; opacity: 0; transition: opacity 0.25s; pointer-events: none;">Segundos que se restan si paras el cronómetro antes de tiempo</small>
+                            <label for="ex-stop-delay" data-t="stop_delay_label" style="margin-top: 8px; display: block;">Descuento (seg)</label>
+                        </div>
                         <input type="number" id="ex-stop-delay" value="3" min="0" max="30" step="1">
                     </div>
                     <div class="form-group">
