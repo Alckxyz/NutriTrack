@@ -70,9 +70,8 @@ export const editorModals = `
                             <option value="single" data-t="time_mode_single">Un solo cronómetro</option>
                             <option value="unilateral" data-t="time_mode_unilateral">Dos (Unilateral)</option>
                         </select>
-                        <label for="ex-stop-delay" data-t="stop_delay_label" style="margin-top: 8px; display: block;">Descontar al parar antes (seg)</label>
+                        <label for="ex-stop-delay" data-t="stop_delay_label" style="margin-top: 8px; display: block;">Descuento (seg)</label>
                         <input type="number" id="ex-stop-delay" value="3" min="0" max="30" step="1">
-                        <small style="color: var(--text-light); display: block; margin-top: 4px;" data-t="stop_delay_hint">Si paras el cronómetro antes de que termine, se resta este tiempo (lo que tardas en tomar el móvil). 0 = no restar</small>
                     </div>
                     <div class="form-group">
                         <label data-t="load_mode_label">Peso</label>
