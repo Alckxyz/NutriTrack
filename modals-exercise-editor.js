@@ -59,6 +59,10 @@ export const editorModals = `
                             <option value="reps" data-t="tracking_mode_reps">Repeticiones</option>
                             <option value="time" data-t="tracking_mode_time">Tiempo</option>
                         </select>
+                        <div id="prep-time-group" class="hidden">
+                            <label for="ex-prep-time" data-t="prep_time_label" style="margin-top: 8px; display: block;">Preparación (seg)</label>
+                            <input type="number" id="ex-prep-time" value="10" min="0" max="120" step="1">
+                        </div>
                     </div>
                     <div id="time-mode-group" class="form-group hidden">
                         <label data-t="time_mode_label">Modo cronómetro</label>
@@ -66,8 +70,6 @@ export const editorModals = `
                             <option value="single" data-t="time_mode_single">Un solo cronómetro</option>
                             <option value="unilateral" data-t="time_mode_unilateral">Dos (Unilateral)</option>
                         </select>
-                        <label for="ex-prep-time" data-t="prep_time_label" style="margin-top: 8px; display: block;">Preparación (seg)</label>
-                        <input type="number" id="ex-prep-time" value="10" min="0" max="120" step="1">
                         <label for="ex-stop-delay" data-t="stop_delay_label" style="margin-top: 8px; display: block;">Descontar al parar antes (seg)</label>
                         <input type="number" id="ex-stop-delay" value="3" min="0" max="30" step="1">
                         <small style="color: var(--text-light); display: block; margin-top: 4px;" data-t="stop_delay_hint">Si paras el cronómetro antes de que termine, se resta este tiempo (lo que tardas en tomar el móvil). 0 = no restar</small>

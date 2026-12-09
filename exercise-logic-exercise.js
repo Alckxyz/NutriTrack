@@ -21,6 +21,11 @@ function updateExerciseNamesDatalist() {
     });
 }
 
+/** Muestra u oculta los campos que solo aplican a ejercicios por tiempo. */
+function setTimeFieldsVisible(visible) {
+    document.querySelectorAll('#time-mode-group, #prep-time-group').forEach(el => el.classList.toggle('hidden', !visible));
+}
+
 /** Segundos de preparación antes del cronómetro del ejercicio (0 = empieza directo). */
 function readPrepTime() {
     const val = parseInt(document.getElementById('ex-prep-time')?.value);
@@ -102,10 +107,10 @@ export function addExercise(routineId) {
             const isTime = trackingModeSelect.value === 'time';
             repsLabel.textContent = isTime ? t('duration_label') : t('reps');
             repsLabel.setAttribute('data-t', isTime ? 'duration_label' : 'reps');
-            if (timeModeGroup) timeModeGroup.classList.toggle('hidden', !isTime);
+            setTimeFieldsVisible(isTime);
         };
         trackingModeSelect.value = 'reps';
-        if (timeModeGroup) timeModeGroup.classList.add('hidden');
+        setTimeFieldsVisible(false);
         repsLabel.textContent = t('reps');
     }
 
@@ -206,7 +211,7 @@ export function editExercise(routineId, exerciseId) {
         repsLabel.textContent = isTime ? t('duration_label') : t('reps');
         repsLabel.setAttribute('data-t', isTime ? 'duration_label' : 'reps');
         if (timeModeGroup) {
-            timeModeGroup.classList.toggle('hidden', !isTime);
+            setTimeFieldsVisible(isTime);
             const tmSelect = document.getElementById('ex-time-mode');
             if (tmSelect) tmSelect.value = ex.timeMode || 'single';
             const prepIn = document.getElementById('ex-prep-time');
@@ -219,7 +224,7 @@ export function editExercise(routineId, exerciseId) {
             const isNowTime = trackingModeSelect.value === 'time';
             repsLabel.textContent = isNowTime ? t('duration_label') : t('reps');
             repsLabel.setAttribute('data-t', isNowTime ? 'duration_label' : 'reps');
-            if (timeModeGroup) timeModeGroup.classList.toggle('hidden', !isNowTime);
+            setTimeFieldsVisible(isNowTime);
         };
     }
 
