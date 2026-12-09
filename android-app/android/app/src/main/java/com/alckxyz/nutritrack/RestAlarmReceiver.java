@@ -4,7 +4,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
+import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.os.Build;
 import android.os.Handler;
@@ -19,8 +21,11 @@ import android.os.VibratorManager;
  * - kind "rest": fin del descanso → pitido, vibración y notificación que lleva a la app.
  * - kind "phase": fin de la preparación o del tiempo de un ejercicio → pitido y vibración.
  * - kind "marker": llegaste al tiempo de la serie anterior → dos tonos agudos que suben (sonido distinto).
- * El pitido lo genera la app (tres pitidos como en la web) por el canal de alarma,
- * con el volumen de Ajustes. Así suena aunque la app esté en segundo plano.
+ * El pitido lo genera la app (tres pitidos como en la web) con el volumen de Ajustes.
+ * Así suena aunque la app esté en segundo plano.
+ * - Con auriculares conectados: como sonido multimedia, para que suene solo por ellos
+ *   (las alarmas de Android suenan también por el altavoz aunque haya auriculares).
+ * - Sin auriculares: como alarma, para que se oiga fuerte por el altavoz.
  */
 public class RestAlarmReceiver extends BroadcastReceiver {
 
@@ -46,7 +51,7 @@ public class RestAlarmReceiver extends BroadcastReceiver {
         WorkoutNotifications.forgetAlarm(ctx, intent.getLongExtra("at", 0));
 
         // Primero el sonido, después la vibración y el aviso
-        final AudioTrack track = volume <= 0 ? null : (isMarker ? playMarker(volume) : playBeeps(volume));
+        final AudioTrack track = volume <= 0 ? null : (isMarker ? playMarker(ctx, volume) : playBeeps(ctx, volume));
 
         if (vibrate) vibrate(ctx, isRest ? WorkoutNotifications.VIBRATION_PATTERN : (isMarker ? MARKER_PATTERN : PHASE_PATTERN));
 
@@ -68,21 +73,21 @@ public class RestAlarmReceiver extends BroadcastReceiver {
     }
 
     /** Tres pitidos cortos (1000 Hz, onda cuadrada), igual que el pitido de la web. */
-    private AudioTrack playBeeps(int volume) {
+    private AudioTrack playBeeps(Context ctx, int volume) {
         final int rate = 44100;
         int total = (int) (rate * 0.85);
         short[] pcm = new short[total];
         for (double start : new double[]{0.0, 0.3, 0.6}) addTone(pcm, rate, start, 0.2, 1000, true);
-        return play(pcm, rate, volume);
+        return play(ctx, pcm, rate, volume);
     }
 
     /** Marca de la serie anterior: dos tonos cortos que suben (1200 → 1800 Hz). */
-    private AudioTrack playMarker(int volume) {
+    private AudioTrack playMarker(Context ctx, int volume) {
         final int rate = 44100;
         short[] pcm = new short[(int) (rate * 0.4)];
         addTone(pcm, rate, 0.0, 0.12, 1200, false);
         addTone(pcm, rate, 0.16, 0.12, 1800, false);
-        return play(pcm, rate, volume);
+        return play(ctx, pcm, rate, volume);
     }
 
     /** Escribe un tono en el búfer: onda cuadrada (más fuerte) o triangular (más suave y distinta). */
@@ -103,11 +108,34 @@ public class RestAlarmReceiver extends BroadcastReceiver {
         }
     }
 
-    private AudioTrack play(short[] pcm, int rate, int volume) {
+    /** ¿Hay auriculares conectados (con cable, USB, Bluetooth o audífonos)? */
+    private boolean headphonesConnected(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+        AudioManager am = ctx.getSystemService(AudioManager.class);
+        if (am == null) return false;
+        for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (d.getType()) {
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                case AudioDeviceInfo.TYPE_HEARING_AID:
+                case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                    return true;
+                default:
+                    break;
+            }
+        }
+        return false;
+    }
+
+    private AudioTrack play(Context ctx, short[] pcm, int rate, int volume) {
         try {
+            // Con auriculares, multimedia (solo por ellos); sin auriculares, alarma (altavoz)
+            boolean headphones = headphonesConnected(ctx);
             AudioTrack track = new AudioTrack.Builder()
                     .setAudioAttributes(new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
+                            .setUsage(headphones ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_ALARM)
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .build())
                     .setAudioFormat(new AudioFormat.Builder()
