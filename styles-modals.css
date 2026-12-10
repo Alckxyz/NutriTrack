@@ -130,8 +130,16 @@
 
 .settings-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
+}
+
+/* Botones en dos columnas: el texto largo baja de línea en vez de salirse de la pantalla */
+.settings-grid > button {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    line-height: 1.2;
 }
 
 /* Activity Wizards */
