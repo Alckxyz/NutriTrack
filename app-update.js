@@ -1,27 +1,19 @@
-// Aviso de nueva versión de la app Android de NutriTrack.
+// Botón "Buscar actualización" en Ajustes (solo dentro de la app Android).
 //
 // La web se actualiza sola (la app carga la web publicada), pero los cambios nativos
-// (sonidos, notificaciones...) necesitan instalar un APK nuevo. GitHub Actions publica
-// cada APK en la release "android-latest" con el título "NutriTrack Android (versión 1.0.N)",
-// y N es el versionCode del APK. Aquí se compara con el instalado y, si hay uno más nuevo,
-// se muestra un aviso con el botón "Actualizar" (descarga e instala desde la app).
+// (sonidos, notificaciones, colores de la barra...) necesitan instalar un APK nuevo.
+// GitHub Actions publica cada APK en la release "android-latest" con el título
+// "NutriTrack Android (versión 1.0.N)", y N es el versionCode del APK.
+// Al tocar el botón se compara con la versión instalada y, si hay una más nueva,
+// se ofrece descargarla e instalarla (plugin nativo AppUpdate).
 //
-// En el navegador no hace nada.
+// No hay comprobación automática: solo cuando se toca el botón.
 
 const REPO = 'Alckxyz/NutriTrack';
 const RELEASE_TAG = 'android-latest';
 const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}`;
 const RELEASE_PAGE = `https://github.com/${REPO}/releases/tag/${RELEASE_TAG}`;
 const APK_URL = `https://github.com/${REPO}/releases/download/${RELEASE_TAG}/NutriTrack.apk`;
-
-// Los APK publicados antes de esta fecha no traen el plugin AppUpdate. Si la app instalada
-// no lo tiene y la release es posterior, seguro que la instalada es más vieja.
-const PLUGIN_SINCE = Date.parse('2026-12-09T15:00:00Z');
-
-const CHECK_EVERY_MS = 3 * 60 * 60 * 1000;   // como mucho una consulta a GitHub cada 3 h
-const SNOOZE_MS = 24 * 60 * 60 * 1000;       // "Más tarde" lo oculta un día
-const CACHE_KEY = 'nt_appUpdateRelease';
-const SNOOZE_KEY = 'nt_appUpdateSnooze';
 
 function isNativeApp() {
     try {
@@ -35,63 +27,34 @@ function updatePlugin() {
     const cap = window.Capacitor;
     if (!cap) return null;
     if (typeof cap.isPluginAvailable === 'function' && !cap.isPluginAvailable('AppUpdate')) return null;
-    if (cap.Plugins && cap.Plugins.AppUpdate) return cap.Plugins.AppUpdate;
-    return null;
+    return (cap.Plugins && cap.Plugins.AppUpdate) || null;
 }
 
-function readJSON(key) {
-    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
+/** Versión instalada: { code, name } o null si el APK es anterior a este botón. */
+async function installedVersion() {
+    const plugin = updatePlugin();
+    if (!plugin) return null;
+    try {
+        const info = await plugin.getInfo();
+        return { code: Number(info.versionCode), name: info.versionName || '' };
+    } catch (e) {
+        return null;
+    }
 }
 
-/** Última versión publicada en GitHub: { code, name, publishedAt, apkUrl } o null. */
-async function fetchLatestRelease(force) {
-    const cached = readJSON(CACHE_KEY);
-    if (!force && cached && Date.now() - cached.checkedAt < CHECK_EVERY_MS) return cached.release;
-
+/** Última versión publicada en GitHub: { code, name, apkUrl }. */
+async function fetchLatestRelease() {
     const res = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    if (!res.ok) return cached ? cached.release : null; // p. ej. justo mientras se publica una nueva
+    if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
     const data = await res.json();
-
     const match = /(\d+)\.(\d+)\.(\d+)/.exec(data.name || '');
-    if (!match) return null;
+    if (!match) throw new Error('Release sin número de versión');
     const asset = (data.assets || []).find(a => /\.apk$/i.test(a.name));
-    const release = {
+    return {
         code: parseInt(match[3], 10),
         name: `${match[1]}.${match[2]}.${match[3]}`,
-        publishedAt: Date.parse(data.published_at || data.created_at || '') || 0,
         apkUrl: asset ? asset.browser_download_url : APK_URL
     };
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ checkedAt: Date.now(), release }));
-    return release;
-}
-
-// ---- Aviso en pantalla ----
-
-function injectStyles() {
-    if (document.getElementById('app-update-styles')) return;
-    const style = document.createElement('style');
-    style.id = 'app-update-styles';
-    style.textContent = `
-        .app-update-banner {
-            position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-            z-index: 3000; max-width: 480px; margin: 0 auto;
-            background: #14201a; color: #f1f5f2; border: 1px solid #2f6b4a; border-radius: 14px;
-            box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 14px 16px;
-            font-size: 0.95rem; line-height: 1.35;
-        }
-        .app-update-banner .app-update-title { font-weight: 700; margin-bottom: 4px; }
-        .app-update-banner .app-update-text { opacity: .85; font-size: .88rem; }
-        .app-update-banner .app-update-status { margin-top: 8px; font-size: .85rem; color: #9fe0b8; }
-        .app-update-banner .app-update-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
-        .app-update-banner button {
-            border: none; border-radius: 10px; padding: 8px 14px; font-size: .9rem; cursor: pointer;
-        }
-        .app-update-banner .app-update-later { background: transparent; color: #c9d3cd; }
-        .app-update-banner .app-update-link { background: transparent; color: #9fe0b8; text-decoration: underline; }
-        .app-update-banner .app-update-go { background: #2e9e5b; color: #fff; font-weight: 600; }
-        .app-update-banner button:disabled { opacity: .6; }
-    `;
-    document.head.appendChild(style);
 }
 
 function openLink(url) {
@@ -104,50 +67,75 @@ function openLink(url) {
     }
 }
 
-let banner = null;
+// ---- Sección en Ajustes ----
 
-function showBanner(release, installed) {
-    if (banner) banner.remove();
-    injectStyles();
+function buildSection() {
+    const content = document.querySelector('#settings-modal .modal-content');
+    if (!content || document.getElementById('app-update-section')) return;
 
-    const plugin = updatePlugin();
-    banner = document.createElement('div');
-    banner.className = 'app-update-banner';
-    banner.setAttribute('role', 'dialog');
-    banner.innerHTML = `
-        <div class="app-update-title">🆕 Nueva versión de NutriTrack disponible</div>
-        <div class="app-update-text">
-            Versión ${release.name}${installed ? ` (tienes la ${installed})` : ''}.
-            Se instala encima de la actual sin perder nada.
+    const section = document.createElement('div');
+    section.className = 'settings-section';
+    section.id = 'app-update-section';
+    section.innerHTML = `
+        <h3>Actualizaciones de la app</h3>
+        <p id="app-update-installed" style="font-size: 0.8rem; color: var(--text-light); margin-bottom: 10px;"></p>
+        <div class="settings-grid">
+            <button type="button" id="app-update-check-btn" class="secondary-btn">🔄 Buscar actualización</button>
+            <button type="button" id="app-update-install-btn" class="primary-btn" hidden>⬇️ Descargar e instalar</button>
         </div>
-        <div class="app-update-status" hidden></div>
-        <div class="app-update-actions">
-            <button type="button" class="app-update-later">Más tarde</button>
-            <button type="button" class="app-update-link">Ver página</button>
-            <button type="button" class="app-update-go">${plugin ? 'Actualizar' : 'Descargar'}</button>
-        </div>
+        <p id="app-update-status" style="font-size: 0.85rem; margin-top: 10px;" hidden></p>
     `;
-    document.body.appendChild(banner);
+    content.appendChild(section);
 
-    const status = banner.querySelector('.app-update-status');
-    const goBtn = banner.querySelector('.app-update-go');
-    const setStatus = (text) => { status.hidden = !text; status.textContent = text || ''; };
-
-    banner.querySelector('.app-update-later').onclick = () => {
-        localStorage.setItem(SNOOZE_KEY, JSON.stringify({ code: release.code, until: Date.now() + SNOOZE_MS }));
-        banner.remove();
-        banner = null;
+    const installedEl = section.querySelector('#app-update-installed');
+    const checkBtn = section.querySelector('#app-update-check-btn');
+    const installBtn = section.querySelector('#app-update-install-btn');
+    const statusEl = section.querySelector('#app-update-status');
+    const setStatus = (text, color) => {
+        statusEl.hidden = !text;
+        statusEl.textContent = text || '';
+        statusEl.style.color = color || 'var(--text-light)';
     };
-    banner.querySelector('.app-update-link').onclick = () => openLink(RELEASE_PAGE);
 
-    goBtn.onclick = async () => {
-        // App antigua sin el plugin: se descarga con el navegador y se instala desde ahí
+    let installed = null;
+    let latest = null;
+
+    installedVersion().then(v => {
+        installed = v;
+        installedEl.textContent = v ? `Versión instalada: ${v.name}` : 'Versión instalada: antigua (anterior a este botón)';
+    });
+
+    checkBtn.onclick = async () => {
+        checkBtn.disabled = true;
+        installBtn.hidden = true;
+        setStatus('Buscando…');
+        try {
+            latest = await fetchLatestRelease();
+            const isNewer = installed ? latest.code > installed.code : true;
+            if (isNewer) {
+                setStatus(`Hay una versión nueva: ${latest.name}. Se instala encima de la actual sin perder nada.`, 'var(--primary)');
+                installBtn.hidden = false;
+            } else {
+                setStatus(`Ya tienes la última versión (${latest.name}).`);
+            }
+        } catch (e) {
+            console.warn('No se pudo buscar actualización', e);
+            setStatus('No se pudo comprobar. Revisa la conexión e inténtalo otra vez.', '#e57373');
+        } finally {
+            checkBtn.disabled = false;
+        }
+    };
+
+    installBtn.onclick = async () => {
+        if (!latest) return;
+        const plugin = updatePlugin();
+        // APK antiguo sin el plugin: se descarga con el navegador y se instala desde ahí
         if (!plugin || typeof plugin.downloadAndInstall !== 'function') {
-            openLink(release.apkUrl);
-            setStatus('Cuando termine la descarga, ábrela y toca "Instalar".');
+            openLink(latest.apkUrl);
+            setStatus('Se abrió el navegador. Cuando termine la descarga, ábrela y toca "Instalar".');
             return;
         }
-        goBtn.disabled = true;
+        installBtn.disabled = true;
         setStatus('Descargando…');
         let listener = null;
         try {
@@ -156,70 +144,20 @@ function showBanner(release, installed) {
             });
         } catch (e) { /* sin progreso, no pasa nada */ }
         try {
-            await plugin.downloadAndInstall({ url: release.apkUrl });
+            await plugin.downloadAndInstall({ url: latest.apkUrl });
             setStatus('Toca "Actualizar" o "Instalar" en la ventana de Android.');
         } catch (err) {
             if (err && err.code === 'needs_permission') {
-                setStatus('Activa "Permitir de esta fuente" para NutriTrack, vuelve aquí y toca Actualizar otra vez.');
+                setStatus('Activa "Permitir de esta fuente" para NutriTrack, vuelve aquí y toca "Descargar e instalar" otra vez.');
             } else {
-                setStatus('No se pudo descargar. Prueba con "Ver página" para bajarla desde el navegador.');
+                setStatus('No se pudo descargar. Se abre la página de descarga en el navegador.', '#e57373');
+                openLink(RELEASE_PAGE);
             }
         } finally {
-            goBtn.disabled = false;
+            installBtn.disabled = false;
             if (listener && typeof listener.remove === 'function') listener.remove();
         }
     };
 }
 
-// ---- Comprobación ----
-
-let checking = false;
-
-export async function checkForAppUpdate({ force = false } = {}) {
-    if (!isNativeApp() || checking) return;
-    checking = true;
-    try {
-        const release = await fetchLatestRelease(force);
-        if (!release) return;
-
-        const plugin = updatePlugin();
-        let installedCode = null;
-        let installedName = '';
-        if (plugin) {
-            try {
-                const info = await plugin.getInfo();
-                installedCode = Number(info.versionCode);
-                installedName = info.versionName || '';
-            } catch (e) { /* se trata como app antigua */ }
-        }
-
-        const isNewer = installedCode != null
-            ? release.code > installedCode
-            : release.publishedAt > PLUGIN_SINCE; // app antigua sin el plugin
-        if (!isNewer) {
-            if (banner) { banner.remove(); banner = null; }
-            return;
-        }
-
-        const snooze = readJSON(SNOOZE_KEY);
-        if (!force && snooze && snooze.code === release.code && Date.now() < snooze.until) return;
-        if (banner) return; // ya se está mostrando
-        showBanner(release, installedName);
-    } catch (e) {
-        console.warn('No se pudo comprobar si hay versión nueva de la app', e);
-    } finally {
-        checking = false;
-    }
-}
-
-function init() {
-    if (!isNativeApp()) return;
-    // Un poco después de abrir, para no competir con la carga de la sesión
-    setTimeout(() => checkForAppUpdate(), 4000);
-    // Al volver a la app (la consulta a GitHub se limita a una cada 3 h)
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkForAppUpdate();
-    });
-}
-
-init();
+if (isNativeApp()) buildSection();
