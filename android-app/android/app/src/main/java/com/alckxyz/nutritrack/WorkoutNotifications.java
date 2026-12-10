@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 
 /**
  * Notificación del entrenamiento en curso (ejercicio, serie y cronómetro en vivo)
@@ -109,6 +110,9 @@ public class WorkoutNotifications {
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.ic_stat_workout)
+                // Verde de NutriTrack en el icono y el nombre de la app (y fondo, si el sistema lo permite)
+                .setColor(ContextCompat.getColor(ctx, R.color.nutritrack_primary))
+                .setColorized(true)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setSubText(hasLabel ? label : null)
@@ -285,6 +289,7 @@ public class WorkoutNotifications {
         createChannels(ctx);
         Notification n = new NotificationCompat.Builder(ctx, vibrate ? CHANNEL_ALARM_VIBRATE : CHANNEL_ALARM_SILENT)
                 .setSmallIcon(R.drawable.ic_stat_workout)
+                .setColor(ContextCompat.getColor(ctx, R.color.nutritrack_primary))
                 .setContentTitle(title)
                 .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

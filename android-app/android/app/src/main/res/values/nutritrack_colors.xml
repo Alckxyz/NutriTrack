@@ -5,4 +5,12 @@
     <color name="nutritrack_status_bar">#102419</color>
     <!-- Barra de navegación (abajo): fondo casi negro de la app (#080909) -->
     <color name="nutritrack_navigation_bar">#080909</color>
+
+    <!-- Notificación del entrenamiento -->
+    <color name="nutritrack_primary">#3d9a5f</color>
+    <color name="nt_bg_start">#1b4a30</color>
+    <color name="nt_bg_end">#102419</color>
+    <color name="nt_text_title">#FFFFFF</color>
+    <color name="nt_text_body">#CFE3D6</color>
+    <color name="nt_text_label">#8FD8A8</color>
 </resources>

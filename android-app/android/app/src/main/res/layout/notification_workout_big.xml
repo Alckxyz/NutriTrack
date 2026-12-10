@@ -3,10 +3,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/notification_workout_bg"
+    android:padding="12dp"
     android:orientation="vertical">
 
     <TextView
         android:id="@+id/nt_title"
+        android:textColor="@color/nt_text_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
@@ -15,6 +18,7 @@
 
     <TextView
         android:id="@+id/nt_text"
+        android:textColor="@color/nt_text_body"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:textAppearance="@style/TextAppearance.Compat.Notification"
@@ -23,6 +27,7 @@
 
     <TextView
         android:id="@+id/nt_label"
+        android:textColor="@color/nt_text_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
@@ -32,6 +37,7 @@
 
     <Chronometer
         android:id="@+id/nt_chrono"
+        android:textColor="@color/nt_text_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
