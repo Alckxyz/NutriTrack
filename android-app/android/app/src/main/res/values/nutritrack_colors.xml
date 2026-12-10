@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colores de marca para las barras del sistema (mismos que style.css / theme-color) -->
+    <!-- Barra de notificación: verde "Bosque" de arriba del degradado (#102419) -->
+    <color name="nutritrack_status_bar">#102419</color>
+    <!-- Barra de navegación (abajo): fondo casi negro de la app (#080909) -->
+    <color name="nutritrack_navigation_bar">#080909</color>
+</resources>

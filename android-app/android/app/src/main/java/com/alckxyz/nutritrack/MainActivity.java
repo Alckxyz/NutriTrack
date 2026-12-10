@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.webkit.WebView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -22,7 +23,16 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeAuthPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
         super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
+        // Barras del sistema con los colores de NutriTrack. Estilo "dark" = iconos blancos
+        // (hora, batería...) para que se lean sobre el verde oscuro.
+        int statusBarColor = ContextCompat.getColor(this, R.color.nutritrack_status_bar);
+        int navBarColor = ContextCompat.getColor(this, R.color.nutritrack_navigation_bar);
+        EdgeToEdge.enable(this,
+                SystemBarStyle.dark(statusBarColor),
+                SystemBarStyle.dark(navBarColor));
+        // En Android 15+ la barra es siempre transparente y se ve lo que hay detrás:
+        // pintamos el fondo de la ventana con el verde para que la barra salga de ese color.
+        getWindow().getDecorView().setBackgroundColor(statusBarColor);
 
         // Botón Atrás: primero cierra lo que esté abierto en la web (ventanas, pestaña
         // Ejercicios; ver back-button.js). Si no queda nada, la app pasa a segundo plano
