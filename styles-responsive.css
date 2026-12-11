@@ -63,10 +63,12 @@
     }
 
     /* La foto de perfil es pequeña: va arriba a la derecha */
+    /* !important porque el HTML trae style="position: relative" en línea */
     #user-profile {
-        position: absolute;
+        position: absolute !important;
         top: 8px;
         right: 8px;
+        z-index: 5;
     }
 
     /* Franja de inicio de sesión: en el móvil, texto arriba y botón grande a lo ancho */
