@@ -20,7 +20,9 @@
         android:fontFamily="monospace"
         android:includeFontPadding="false" />
 
-    <View
+    <!-- Línea separadora. Tiene que ser FrameLayout: las notificaciones no aceptan un View normal
+         (con View la app se cerraba al mostrar la notificación) -->
+    <FrameLayout
         android:id="@+id/nt_divider"
         android:layout_width="1dp"
         android:layout_height="28dp"
