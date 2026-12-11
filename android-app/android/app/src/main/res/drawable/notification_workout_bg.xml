@@ -1,10 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fondo de la notificación del entrenamiento: degradado verde de NutriTrack -->
+<!-- YA NO SE USA (era el recuadro con degradado de la notificación antigua). Se puede borrar. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="0"
-        android:startColor="@color/nt_bg_start"
-        android:endColor="@color/nt_bg_end"
-        android:type="linear" />
-    <corners android:radius="14dp" />
+    <solid android:color="#00000000" />
 </shape>

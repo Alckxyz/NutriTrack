@@ -6,13 +6,24 @@
     <!-- Barra de navegación (abajo): fondo casi negro de la app (#080909) -->
     <color name="nutritrack_navigation_bar">#080909</color>
 
-    <!-- Notificación del entrenamiento -->
     <color name="nutritrack_primary">#3d9a5f</color>
-    <!-- Color de toda la tarjeta de la notificación -->
-    <color name="nt_card">#163a26</color>
-    <color name="nt_bg_start">#1b4a30</color>
-    <color name="nt_bg_end">#102419</color>
+
+    <!-- Notificación del entrenamiento (estilo marcador). La tarjeta cambia de color según la fase -->
     <color name="nt_text_title">#FFFFFF</color>
-    <color name="nt_text_body">#CFE3D6</color>
-    <color name="nt_text_label">#8FD8A8</color>
+    <!-- Fase de ejercicio: verde muy oscuro con acentos verde claro -->
+    <color name="nt_ex_card">#0e2418</color>
+    <color name="nt_ex_accent">#8FD8A8</color>
+    <color name="nt_ex_on_accent">#0d2617</color>
+    <color name="nt_ex_line">#2d4a39</color>
+    <color name="nt_ex_body">#CFE3D6</color>
+    <!-- Fase de descanso: azul muy oscuro con acentos azul claro -->
+    <color name="nt_rest_card">#10212c</color>
+    <color name="nt_rest_accent">#9ccbe6</color>
+    <color name="nt_rest_on_accent">#10232e</color>
+    <color name="nt_rest_line">#2b4352</color>
+    <color name="nt_rest_body">#d3e3ec</color>
+
+    <!-- Avisos (fin de descanso, marca anterior...): círculo verde con el icono y título en verde -->
+    <color name="nt_alert_circle">#163a26</color>
+    <color name="nt_alert_title">#2f7a4b</color>
 </resources>

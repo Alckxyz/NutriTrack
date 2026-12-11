@@ -53,6 +53,8 @@ function describeWorkout() {
     const totalSets = parseInt(ex?.targetSets) || 0;
     const setNum = Math.min((w.currentSetIndex || 0) + 1, totalSets || 1);
     return {
+        setNum: totalSets ? setNum : 0,
+        totalSets,
         title: ex?.exerciseName || w.routineName || 'Entrenamiento',
         text: totalSets
             ? `Serie ${setNum} de ${totalSets} · Ejercicio ${exIdx + 1} de ${w.exercises.length}`
@@ -89,6 +91,11 @@ export function refreshWorkoutNotification(force = false) {
         // de la notificación para que los dos marquen siempre el mismo segundo.
         // (Las alarmas siguen usando la hora exacta.)
         countdownEndsAt: running ? countdown.endsAt + 999 : 0,
+        // Color de la tarjeta: azul en el descanso, verde al hacer el ejercicio
+        phase: countdown?.kind === 'rest' ? 'rest' : 'exercise',
+        // Círculos de las series (●●○○)
+        setNum: info.setNum,
+        totalSets: info.totalSets,
         // Pitido y vibración nativos al final de cada fase (descanso, preparación y ejercicio)
         alarms: running
             ? [countdown.kind === 'rest'

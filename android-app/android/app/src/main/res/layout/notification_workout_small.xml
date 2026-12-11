@@ -1,45 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notificación del entrenamiento (cerrada): texto a la izquierda, cronómetro grande a la derecha -->
+<!-- Notificación del entrenamiento (cerrada), estilo marcador:
+     cronómetro | línea | nombre del ejercicio · círculos de series.
+     Sin fondo propio: el color lo pone la tarjeta (cambia según la fase).
+     Android deja solo 48 dp de alto aquí, por eso el cronómetro es de 26 sp y sin márgenes verticales. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/notification_workout_bg"
-    android:padding="12dp"
+    android:minHeight="40dp"
     android:orientation="horizontal"
     android:gravity="center_vertical">
 
-    <LinearLayout
+    <Chronometer
+        android:id="@+id/nt_chrono"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/nt_ex_accent"
+        android:textSize="26sp"
+        android:textStyle="bold"
+        android:fontFamily="monospace"
+        android:includeFontPadding="false" />
+
+    <View
+        android:id="@+id/nt_divider"
+        android:layout_width="1dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:background="@color/nt_ex_line" />
+
+    <TextView
+        android:id="@+id/nt_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/nt_title"
-            android:textColor="@color/nt_text_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:maxLines="1"
-            android:ellipsize="end" />
-
-        <TextView
-            android:id="@+id/nt_text"
-            android:textColor="@color/nt_text_body"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/TextAppearance.Compat.Notification"
-            android:maxLines="1"
-            android:ellipsize="end" />
-    </LinearLayout>
-
-    <Chronometer
-        android:id="@+id/nt_chrono"
         android:textColor="@color/nt_text_title"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/nt_dots"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-        android:textSize="30sp"
-        android:textStyle="bold" />
+        android:textColor="@color/nt_ex_accent"
+        android:textSize="13sp"
+        android:letterSpacing="0.2"
+        android:maxLines="1" />
 </LinearLayout>

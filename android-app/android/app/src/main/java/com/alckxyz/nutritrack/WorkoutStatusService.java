@@ -25,7 +25,7 @@ public class WorkoutStatusService extends Service {
         Notification n = WorkoutNotifications.lastStatus;
         if (n == null) {
             // No hay nada que mostrar: hay que llamar a startForeground igualmente
-            n = WorkoutNotifications.buildStatus(this, "NutriTrack", "Entrenamiento en curso", null, 0);
+            n = WorkoutNotifications.buildStatus(this, "NutriTrack", "Entrenamiento en curso", null, 0, "exercise", 0, 0);
         }
         int type = Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
         try {

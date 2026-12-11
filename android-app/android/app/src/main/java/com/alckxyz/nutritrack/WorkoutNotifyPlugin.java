@@ -18,7 +18,9 @@ import java.util.List;
 /**
  * Puente para la web: window.Capacitor.Plugins.WorkoutNotify
  *
- * update({ title, text, label, countdownEndsAt, alarms, alarmTitle, alarmText, volume, vibrate })
+ * update({ title, text, label, countdownEndsAt, phase, setNum, totalSets, alarms, alarmTitle, alarmText, volume, vibrate })
+ *   - phase: "rest" (descanso, tarjeta azul) o "exercise" (tarjeta verde)
+ *   - setNum / totalSets: serie actual y total, para los círculos ●●○○
  *   - countdownEndsAt: hora (ms) en que termina la cuenta atrás que se ve en la notificación (0 = sin cronómetro)
  *   - alarms: [{ at, kind }] horas (ms) en que debe sonar: kind "rest" (fin del descanso, con aviso)
  *     o "phase" (fin de la preparación o del tiempo de un ejercicio)
@@ -44,13 +46,16 @@ public class WorkoutNotifyPlugin extends Plugin {
         String text = call.getString("text", "");
         String label = call.getString("label", "");
         long countdownEndsAt = getLong(call, "countdownEndsAt");
+        String phase = call.getString("phase", "exercise");
+        int setNum = call.getInt("setNum", 0);
+        int totalSets = call.getInt("totalSets", 0);
         int volume = call.getInt("volume", 80);
         boolean vibrate = Boolean.TRUE.equals(call.getBoolean("vibrate", true));
         boolean phaseNotify = Boolean.TRUE.equals(call.getBoolean("phaseNotify", false));
 
         // El aviso de fin de fase no se borra aquí: la web avanza de fase justo cuando aparece.
         // Se quita solo al tocarlo, a los 2 minutos o cuando llega el siguiente aviso.
-        WorkoutNotifications.showStatus(ctx, title, text, label, countdownEndsAt);
+        WorkoutNotifications.showStatus(ctx, title, text, label, countdownEndsAt, phase, setNum, totalSets);
 
         List<WorkoutNotifications.AlarmSpec> alarms = new ArrayList<>();
         JSArray list = call.getArray("alarms");

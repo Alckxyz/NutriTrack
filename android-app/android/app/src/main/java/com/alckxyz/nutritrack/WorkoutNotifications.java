@@ -8,6 +8,14 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.View;
@@ -16,6 +24,8 @@ import android.widget.RemoteViews;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
@@ -78,9 +88,12 @@ public class WorkoutNotifications {
     /**
      * Muestra o actualiza la notificación del entrenamiento.
      * @param countdownEndsAt hora (ms) en la que termina la cuenta atrás, o 0 si no hay
+     * @param phase "rest" (descanso: tarjeta azul) o "exercise" (tarjeta verde)
+     * @param setNum serie actual (1, 2...) y totalSets el total, para los círculos (0 = sin círculos)
      */
-    static void showStatus(Context ctx, String title, String text, String label, long countdownEndsAt) {
-        Notification n = buildStatus(ctx, title, text, label, countdownEndsAt);
+    static void showStatus(Context ctx, String title, String text, String label, long countdownEndsAt,
+                           String phase, int setNum, int totalSets) {
+        Notification n = buildStatus(ctx, title, text, label, countdownEndsAt, phase, setNum, totalSets);
         lastStatus = n;
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (WorkoutStatusService.running) {
@@ -88,7 +101,7 @@ public class WorkoutNotifications {
             if (nm != null) nm.notify(ID_STATUS, n);
         } else {
             try {
-                // Servicio en primer plano = Android colorea la notificación entera de verde
+                // Servicio en primer plano = Android colorea la notificación entera
                 ContextCompat.startForegroundService(ctx, new Intent(ctx, WorkoutStatusService.class));
             } catch (Exception e) {
                 // Android no deja arrancarlo ahora (p. ej. desde segundo plano): notificación normal
@@ -100,6 +113,8 @@ public class WorkoutNotifications {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString("title", title)
                 .putString("text", text)
+                .putInt("setNum", setNum)
+                .putInt("totalSets", totalSets)
                 .apply();
     }
 
@@ -111,21 +126,54 @@ public class WorkoutNotifications {
         ctx.stopService(new Intent(ctx, WorkoutStatusService.class));
     }
 
-    static Notification buildStatus(Context ctx, String title, String text, String label, long countdownEndsAt) {
+    /** Círculos de las series: ●●○○ (llenos hasta la serie actual). Con muchas series, "2/12". */
+    static String setDots(int setNum, int totalSets) {
+        if (totalSets <= 0) return "";
+        int done = Math.max(0, Math.min(setNum, totalSets));
+        if (totalSets > 8) return done + "/" + totalSets;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < totalSets; i++) sb.append(i < done ? '\u25CF' : '\u25CB');
+        return sb.toString();
+    }
+
+    static Notification buildStatus(Context ctx, String title, String text, String label, long countdownEndsAt,
+                                    String phase, int setNum, int totalSets) {
         createChannels(ctx);
-        // Diseño propio para que el cronómetro se vea grande (el de Android es un texto pequeño)
+        boolean rest = "rest".equals(phase);
+        // Colores de la fase: verde al hacer el ejercicio, azul en el descanso
+        int card = ContextCompat.getColor(ctx, rest ? R.color.nt_rest_card : R.color.nt_ex_card);
+        int accent = ContextCompat.getColor(ctx, rest ? R.color.nt_rest_accent : R.color.nt_ex_accent);
+        int onAccent = ContextCompat.getColor(ctx, rest ? R.color.nt_rest_on_accent : R.color.nt_ex_on_accent);
+        int line = ContextCompat.getColor(ctx, rest ? R.color.nt_rest_line : R.color.nt_ex_line);
+        int body = ContextCompat.getColor(ctx, rest ? R.color.nt_rest_body : R.color.nt_ex_body);
+
+        // Diseño propio estilo marcador (el cronómetro de Android es un texto pequeño)
         RemoteViews small = new RemoteViews(ctx.getPackageName(), R.layout.notification_workout_small);
         RemoteViews big = new RemoteViews(ctx.getPackageName(), R.layout.notification_workout_big);
+        String dots = setDots(setNum, totalSets);
         for (RemoteViews v : new RemoteViews[]{small, big}) {
             v.setTextViewText(R.id.nt_title, title);
-            v.setTextViewText(R.id.nt_text, text);
+            v.setTextViewText(R.id.nt_dots, dots);
+            v.setViewVisibility(R.id.nt_dots, dots.isEmpty() ? View.GONE : View.VISIBLE);
+            v.setTextColor(R.id.nt_dots, accent);
+            v.setTextColor(R.id.nt_chrono, accent);
         }
+        small.setInt(R.id.nt_divider, "setBackgroundColor", line);
+
+        big.setTextViewText(R.id.nt_text, text);
+        big.setViewVisibility(R.id.nt_text, text == null || text.isEmpty() ? View.GONE : View.VISIBLE);
+        big.setTextColor(R.id.nt_text, body);
+
+        // Etiqueta de la fase (si la web no manda ninguna, se pone "Ejercicio" o "Descanso")
         boolean hasLabel = label != null && !label.isEmpty();
-        big.setTextViewText(R.id.nt_label, hasLabel ? label : "");
-        big.setViewVisibility(R.id.nt_label, hasLabel ? View.VISIBLE : View.GONE);
+        String chip = hasLabel ? label : (rest ? "Descanso" : "Ejercicio");
+        big.setTextViewText(R.id.nt_label, chip);
+        big.setTextColor(R.id.nt_label, onAccent);
+        big.setInt(R.id.nt_label, "setBackgroundResource", rest ? R.drawable.nt_chip_rest : R.drawable.nt_chip_exercise);
 
         long now = System.currentTimeMillis();
-        if (countdownEndsAt > now) {
+        boolean running = countdownEndsAt > now;
+        if (running) {
             // Android cuenta los segundos solo, aunque la app esté en segundo plano
             long base = SystemClock.elapsedRealtime() + (countdownEndsAt - now);
             for (RemoteViews v : new RemoteViews[]{small, big}) {
@@ -139,15 +187,16 @@ public class WorkoutNotifications {
                 v.setViewVisibility(R.id.nt_chrono, View.GONE);
             }
         }
+        // Sin cronómetro, la línea separadora sobra
+        small.setViewVisibility(R.id.nt_divider, running ? View.VISIBLE : View.GONE);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.ic_stat_workout)
-                // Verde de NutriTrack: con el servicio en primer plano, Android pinta toda la tarjeta de este color
-                .setColor(ContextCompat.getColor(ctx, R.color.nt_card))
+                // Con el servicio en primer plano, Android pinta toda la tarjeta de este color (cambia según la fase)
+                .setColor(card)
                 .setColorized(true)
                 .setContentTitle(title)
                 .setContentText(text)
-                .setSubText(hasLabel ? label : null)
                 .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
                 .setCustomContentView(small)
                 .setCustomBigContentView(big)
@@ -167,7 +216,7 @@ public class WorkoutNotifications {
     static void cancelAll(Context ctx) {
         cancelAlarms(ctx);
         stopStatusService(ctx);
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").apply();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").remove("setNum").remove("totalSets").apply();
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) {
             nm.cancel(ID_STATUS);
@@ -180,7 +229,7 @@ public class WorkoutNotifications {
         stopStatusService(ctx);
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(ID_STATUS);
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").apply();
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").remove("setNum").remove("totalSets").apply();
     }
 
     static boolean isStatusVisible(Context ctx) {
@@ -312,13 +361,31 @@ public class WorkoutNotifications {
         ctx.sendBroadcast(intent);
     }
 
-    /** Aviso de "descanso terminado" (lo llama el receptor de la alarma). */
+    // Emoji al principio del título del aviso ("🎯 Llegaste...", "⏱️ ¡Descanso terminado!")
+    private static final Pattern LEADING_EMOJI = Pattern.compile("^([^\\p{L}\\p{N}¡!¿\\s]+)\\s*");
+
+    /**
+     * Aviso de "descanso terminado", fin de fase o marca anterior (lo llama el receptor de la alarma).
+     * Estilo "acento verde": la tarjeta es la de Android, con un círculo verde con el icono
+     * a la derecha y el título en verde. (Android no deja pintar entera la tarjeta de un aviso).
+     */
     static void showAlarmNotification(Context ctx, String title, String text, boolean vibrate, boolean isRest) {
         createChannels(ctx);
-        Notification n = new NotificationCompat.Builder(ctx, vibrate ? CHANNEL_ALARM_VIBRATE : CHANNEL_ALARM_SILENT)
+        String emoji = null;
+        String cleanTitle = title != null ? title : "";
+        Matcher m = LEADING_EMOJI.matcher(cleanTitle);
+        if (m.find()) {
+            emoji = m.group(1);
+            cleanTitle = cleanTitle.substring(m.end());
+        }
+        SpannableString coloredTitle = new SpannableString(cleanTitle);
+        coloredTitle.setSpan(new ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.nt_alert_title)),
+                0, cleanTitle.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, vibrate ? CHANNEL_ALARM_VIBRATE : CHANNEL_ALARM_SILENT)
                 .setSmallIcon(R.drawable.ic_stat_workout)
                 .setColor(ContextCompat.getColor(ctx, R.color.nutritrack_primary))
-                .setContentTitle(title)
+                .setContentTitle(coloredTitle)
                 .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -326,11 +393,40 @@ public class WorkoutNotifications {
                 .setAutoCancel(true)
                 .setVibrate(vibrate ? VIBRATION_PATTERN : null)
                 .setTimeoutAfter(5000) // se borra sola a los 5 segundos
-                .setContentIntent(openAppIntent(ctx))
-                .build();
+                .setContentIntent(openAppIntent(ctx));
+        try {
+            b.setLargeIcon(alertCircle(ctx, emoji));
+        } catch (Exception ignored) { } // si falla el dibujo, el aviso sale sin círculo
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-        if (nm != null) nm.notify(ID_ALARM, n);
+        if (nm != null) nm.notify(ID_ALARM, b.build());
+    }
 
+    /** Círculo verde de los avisos con el emoji del título dentro (o el icono del cronómetro). */
+    private static Bitmap alertCircle(Context ctx, String emoji) {
+        int size = Math.round(48 * ctx.getResources().getDisplayMetrics().density);
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(ContextCompat.getColor(ctx, R.color.nt_alert_circle));
+        c.drawCircle(size / 2f, size / 2f, size / 2f, p);
+        if (emoji != null && !emoji.isEmpty()) {
+            Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+            t.setTextSize(size * 0.5f);
+            t.setTextAlign(Paint.Align.CENTER);
+            t.setTypeface(Typeface.DEFAULT);
+            Paint.FontMetrics fm = t.getFontMetrics();
+            c.drawText(emoji, size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, t);
+        } else {
+            Drawable d = ContextCompat.getDrawable(ctx, R.drawable.ic_stat_workout);
+            if (d != null) {
+                d = d.mutate();
+                d.setTint(ContextCompat.getColor(ctx, R.color.nt_ex_accent));
+                int pad = Math.round(size * 0.25f);
+                d.setBounds(pad, pad, size - pad, size - pad);
+                d.draw(c);
+            }
+        }
+        return bmp;
     }
 
     /** Tras el descanso, la notificación del entrenamiento sigue pero sin cuenta atrás (si no, pasaría a negativo). */
@@ -340,7 +436,9 @@ public class WorkoutNotifications {
         SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         String statusTitle = p.getString("title", null);
         if (statusTitle != null) {
-            showStatus(ctx, statusTitle, p.getString("text", ""), "Descanso terminado", 0);
+            // Tras el descanso toca hacer el ejercicio: la tarjeta vuelve al verde
+            showStatus(ctx, statusTitle, p.getString("text", ""), "Descanso terminado", 0,
+                    "exercise", p.getInt("setNum", 0), p.getInt("totalSets", 0));
         }
     }
 }
