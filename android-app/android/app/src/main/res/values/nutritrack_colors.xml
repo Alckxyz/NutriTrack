@@ -8,6 +8,8 @@
 
     <!-- Notificación del entrenamiento -->
     <color name="nutritrack_primary">#3d9a5f</color>
+    <!-- Color de toda la tarjeta de la notificación -->
+    <color name="nt_card">#163a26</color>
     <color name="nt_bg_start">#1b4a30</color>
     <color name="nt_bg_end">#102419</color>
     <color name="nt_text_title">#FFFFFF</color>

@@ -24,6 +24,16 @@
 
         </activity>
 
+        <!-- Entrenamiento en curso: notificación verde entera y que Android no cierre la app -->
+        <service
+            android:name=".WorkoutStatusService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Muestra el ejercicio, la serie y el cronómetro del entrenamiento en curso" />
+        </service>
+
         <!-- Alarma de fin de descanso -->
         <receiver
             android:name=".RestAlarmReceiver"
@@ -46,6 +56,9 @@
     <!-- Notificación del entrenamiento y aviso de fin de descanso -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Servicio en primer plano durante el entrenamiento -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Alarma exacta: que el fin del descanso suene a tiempo aunque la pantalla esté apagada -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

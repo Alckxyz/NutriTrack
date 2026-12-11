@@ -257,3 +257,45 @@
         font-size: 0.9rem;
     }
 }
+
+/* Celular: Ajustes es solo una tuerca arriba a la derecha (junto a la foto de perfil)
+   y Alimentos, Recetas y Peso van en una sola línea */
+@media (max-width: 600px) {
+    #calories-tools {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    #settings-btn,
+    #exercise-settings-btn {
+        position: absolute;
+        top: 4px;
+        right: 48px; /* a la izquierda de la foto de perfil */
+        width: 40px;
+        height: 40px !important;
+        padding: 0 !important;
+        font-size: 0 !important; /* oculta el texto "Ajustes" */
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: transparent;
+        border: none;
+        z-index: 5;
+    }
+    #settings-btn::before,
+    #exercise-settings-btn::before {
+        content: '⚙️';
+        font-size: 1.35rem;
+        line-height: 1;
+    }
+    /* Sin sesión iniciada no hay foto: la tuerca va pegada a la derecha */
+    header:has(#user-profile.hidden) #settings-btn,
+    header:has(#user-profile.hidden) #exercise-settings-btn {
+        right: 8px;
+    }
+
+    /* En Ejercicios el grupo queda vacío al sacar la tuerca: que no ocupe espacio */
+    #exercises-tools {
+        display: contents;
+    }
+}

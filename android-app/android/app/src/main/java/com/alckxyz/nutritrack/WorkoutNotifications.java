@@ -80,6 +80,38 @@ public class WorkoutNotifications {
      * @param countdownEndsAt hora (ms) en la que termina la cuenta atrás, o 0 si no hay
      */
     static void showStatus(Context ctx, String title, String text, String label, long countdownEndsAt) {
+        Notification n = buildStatus(ctx, title, text, label, countdownEndsAt);
+        lastStatus = n;
+        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
+        if (WorkoutStatusService.running) {
+            // El servicio ya está en primer plano: basta con actualizar su notificación
+            if (nm != null) nm.notify(ID_STATUS, n);
+        } else {
+            try {
+                // Servicio en primer plano = Android colorea la notificación entera de verde
+                ContextCompat.startForegroundService(ctx, new Intent(ctx, WorkoutStatusService.class));
+            } catch (Exception e) {
+                // Android no deja arrancarlo ahora (p. ej. desde segundo plano): notificación normal
+                if (nm != null) nm.notify(ID_STATUS, n);
+            }
+        }
+
+        // Se guarda para poder rehacerla sin cronómetro cuando suene la alarma
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("title", title)
+                .putString("text", text)
+                .apply();
+    }
+
+    /** Última notificación del entrenamiento (la usa el servicio al arrancar). */
+    static volatile Notification lastStatus;
+
+    static void stopStatusService(Context ctx) {
+        lastStatus = null;
+        ctx.stopService(new Intent(ctx, WorkoutStatusService.class));
+    }
+
+    static Notification buildStatus(Context ctx, String title, String text, String label, long countdownEndsAt) {
         createChannels(ctx);
         // Diseño propio para que el cronómetro se vea grande (el de Android es un texto pequeño)
         RemoteViews small = new RemoteViews(ctx.getPackageName(), R.layout.notification_workout_small);
@@ -110,8 +142,8 @@ public class WorkoutNotifications {
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.ic_stat_workout)
-                // Verde de NutriTrack en el icono y el nombre de la app (y fondo, si el sistema lo permite)
-                .setColor(ContextCompat.getColor(ctx, R.color.nutritrack_primary))
+                // Verde de NutriTrack: con el servicio en primer plano, Android pinta toda la tarjeta de este color
+                .setColor(ContextCompat.getColor(ctx, R.color.nt_card))
                 .setColorized(true)
                 .setContentTitle(title)
                 .setContentText(text)
@@ -126,20 +158,15 @@ public class WorkoutNotifications {
                 .setSilent(true)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setContentIntent(openAppIntent(ctx));
-
-        NotificationManager nm = ctx.getSystemService(NotificationManager.class);
-        if (nm != null) nm.notify(ID_STATUS, b.build());
-
-        // Se guarda para poder rehacerla sin cronómetro cuando suene la alarma
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putString("title", title)
-                .putString("text", text)
-                .apply();
+                .setContentIntent(openAppIntent(ctx))
+                // Que se vea al momento (Android 12+ retrasa 10 s las de servicios en primer plano)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
+        return b.build();
     }
 
     static void cancelAll(Context ctx) {
         cancelAlarms(ctx);
+        stopStatusService(ctx);
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").apply();
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) {
@@ -150,6 +177,7 @@ public class WorkoutNotifications {
 
     /** Quita solo la notificación del entrenamiento (ejercicio, serie y cronómetro). */
     static void cancelStatus(Context ctx) {
+        stopStatusService(ctx);
         NotificationManager nm = ctx.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(ID_STATUS);
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("title").remove("text").apply();
