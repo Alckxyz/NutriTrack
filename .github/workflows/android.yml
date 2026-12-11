@@ -60,13 +60,29 @@ jobs:
           ./gradlew assembleRelease -PappVersionCode=${{ github.run_number }} --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/NutriTrack.apk"
 
+      # Antes se borraba la release y se creaba otra con la misma etiqueta. GitHub borra
+      # la etiqueta vieja con retraso y eso dejaba la release nueva como borrador
+      # (invisible: la app y el botón de descarga no la encontraban).
+      # Ahora se mueve la etiqueta y se actualiza la misma release, sin borrarla.
       - name: Publicar en GitHub (Releases)
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
+          TITLE: "NutriTrack Android (versión 1.0.${{ github.run_number }})"
+          NOTES: "Descarga NutriTrack.apk desde el teléfono e instálalo. Se instala encima de la versión anterior sin perder nada."
         run: |
-          gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest NutriTrack.apk \
-            --title "NutriTrack Android (versión 1.0.${{ github.run_number }})" \
-            --notes "Descarga NutriTrack.apk desde el teléfono e instálalo. Se instala encima de la versión anterior sin perder nada." \
-            --target ${{ github.sha }}
+          REPO="${{ github.repository }}"
+          # Borradores que hayan quedado de publicaciones anteriores
+          gh api "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft) | .id' \
+            | while read -r id; do gh api -X DELETE "repos/$REPO/releases/$id"; done
+
+          # La etiqueta android-latest apunta siempre a este commit
+          git tag -f android-latest
+          git push -f origin refs/tags/android-latest
+
+          if gh release view android-latest > /dev/null 2>&1; then
+            gh release upload android-latest NutriTrack.apk --clobber
+            gh release edit android-latest --title "$TITLE" --notes "$NOTES" --draft=false --latest
+          else
+            gh release create android-latest NutriTrack.apk --title "$TITLE" --notes "$NOTES" --verify-tag --latest
+          fi

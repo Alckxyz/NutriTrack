@@ -45,7 +45,11 @@ async function installedVersion() {
 /** Última versión publicada en GitHub: { code, name, apkUrl }. */
 async function fetchLatestRelease() {
     const res = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
-    if (!res.ok) throw new Error(`GitHub respondió ${res.status}`);
+    if (!res.ok) {
+        const err = new Error(`GitHub respondió ${res.status}`);
+        err.status = res.status;
+        throw err;
+    }
     const data = await res.json();
     const match = /(\d+)\.(\d+)\.(\d+)/.exec(data.name || '');
     if (!match) throw new Error('Release sin número de versión');
@@ -120,7 +124,12 @@ function buildSection() {
             }
         } catch (e) {
             console.warn('No se pudo buscar actualización', e);
-            setStatus('No se pudo comprobar. Revisa la conexión e inténtalo otra vez.', '#e57373');
+            const msg = e && e.status === 404
+                ? 'Ahora mismo no hay ninguna versión publicada en GitHub. Inténtalo en unos minutos.'
+                : e && (e.status === 403 || e.status === 429)
+                    ? 'GitHub limitó las consultas desde tu conexión. Inténtalo en un rato.'
+                    : 'No se pudo comprobar. Revisa la conexión e inténtalo otra vez.';
+            setStatus(msg, '#e57373');
         } finally {
             checkBtn.disabled = false;
         }
