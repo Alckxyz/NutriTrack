@@ -1,4 +1,4 @@
-// Botón "Buscar actualización" en Ajustes (solo dentro de la app Android).
+// Ajustes: en la app Android, botón "Buscar actualización"; en la web, botón para descargar el APK.
 //
 // La web se actualiza sola (la app carga la web publicada), pero los cambios nativos
 // (sonidos, notificaciones, colores de la barra...) necesitan instalar un APK nuevo.
@@ -160,4 +160,29 @@ function buildSection() {
     };
 }
 
+// ---- En la web (navegador): botón para descargar la app Android ----
+
+function buildDownloadSection() {
+    const content = document.querySelector('#settings-modal .modal-content');
+    if (!content || document.getElementById('app-download-section')) return;
+
+    const section = document.createElement('div');
+    section.className = 'settings-section';
+    section.id = 'app-download-section';
+    section.innerHTML = `
+        <h3>App para Android</h3>
+        <p style="font-size: 0.8rem; color: var(--text-light); margin-bottom: 10px;">
+            Descarga la última versión e instálala en tu teléfono Android.
+        </p>
+        <div class="settings-grid">
+            <a href="${APK_URL}" class="primary-btn" download
+               style="text-align: center; text-decoration: none; display: inline-block;">📱 Descargar APK</a>
+            <a href="${RELEASE_PAGE}" class="secondary-btn" target="_blank" rel="noopener"
+               style="text-align: center; text-decoration: none; display: inline-block;">Ver página</a>
+        </div>
+    `;
+    content.appendChild(section);
+}
+
 if (isNativeApp()) buildSection();
+else buildDownloadSection();
