@@ -301,3 +301,68 @@
         display: contents;
     }
 }
+
+/* Celular: pestaña Ejercicios más ordenada */
+@media (max-width: 600px) {
+    /* Cabecera: "Mis Rutinas" + plan arriba; debajo, una fila con
+       Mis Ejercicios | + Nueva Rutina | ↕ (todos de la misma altura) */
+    #exercises-view .section-header {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 10px !important;
+    }
+    #exercises-view .section-header > div:last-child {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+        gap: 8px !important;
+        align-items: stretch !important;
+        width: 100%;
+    }
+    #exercises-view .add-routine-column {
+        display: contents;
+    }
+    #exercises-view .section-header > div:last-child button {
+        height: 42px;
+        padding: 0 10px;
+        white-space: nowrap;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.85rem;
+    }
+    #exercises-view .reorder-routines-icon {
+        width: 46px;
+    }
+
+    /* Rutinas más juntas (antes quedaba mucho hueco entre una y otra) */
+    .routines-list {
+        gap: 0.75rem;
+    }
+    .routines-list .routine-card {
+        margin-bottom: 0 !important;
+    }
+
+    /* Tarjeta de rutina: el nombre arriba junto al círculo, los botones debajo */
+    .routine-header {
+        grid-template-areas:
+            "selector title"
+            "actions actions" !important;
+        grid-template-columns: auto 1fr !important;
+        padding: 10px 12px !important;
+        gap: 8px 10px !important;
+    }
+    .routine-header .routine-title-group {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        border-top: none !important;
+        min-width: 0;
+    }
+    .routine-header .routine-name-editable {
+        font-size: 1.05rem;
+    }
+    .routine-header .meal-header-actions {
+        justify-content: flex-end;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+    }
+}
