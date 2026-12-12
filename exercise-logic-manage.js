@@ -239,8 +239,27 @@ export function renderManageExercisesList(refreshUI) {
             </div>
             <div class="library-item-actions" style="display: flex; gap: 4px;">
                 <button class="edit-btn-mini edit-library-ex" style="padding: 4px 8px;" title="${t('edit_btn')}">✏️</button>
+                <button class="edit-btn-mini clear-history-ex" style="padding: 4px 8px;" title="Borrar historial" ${g.logCount === 0 ? 'disabled' : ''}>🧹</button>
                 <button class="delete-btn" style="padding: 4px 8px;" title="${t('delete_btn')}">🗑️</button>
             </div>`;
+        // Borra solo el historial: el ejercicio se queda en el catálogo y en las rutinas
+        item.querySelector('.clear-history-ex').onclick = async () => {
+            if (g.logCount === 0) return;
+            const ok = await Utils.confirmAction(
+                `¿Borrar el historial de «${g.name || 'Ejercicio'}»? Se borran sus ${g.logCount} ${g.logCount === 1 ? 'sesión guardada' : 'sesiones guardadas'} y su gráfica de progreso. El ejercicio sigue en tu lista y en tus rutinas. No se puede deshacer.`,
+                'Borrar historial', { okText: 'Borrar historial', isDanger: true });
+            if (!ok) return;
+            try {
+                const lib = await import('./exercise-library.js');
+                await lib.clearGroupHistory(g.gid);
+                Utils.showToast('🧹 Historial borrado');
+                renderManageExercisesList(refreshUI);
+                if (refreshUI) refreshUI();
+            } catch (e) {
+                console.error('Error borrando historial:', e);
+                Utils.showToast('❌ Error');
+            }
+        };
         item.querySelector('.edit-library-ex').onclick = () => {
             import('./exercise-library.js').then(lib => {
                 const entry = lib.getEntry(g.gid);

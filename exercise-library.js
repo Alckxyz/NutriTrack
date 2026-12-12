@@ -137,6 +137,39 @@ export function hasHistory(entry) {
         groupIdOf(ex) === gid && (!entry.groupId || nameKey(ex.exerciseName) === nameKey(entry.name))));
 }
 
+/** Número de sesiones guardadas de un grupo de progresión. */
+export function countGroupHistory(groupId) {
+    return (state.workoutLogs || []).filter(log => (log.exercises || []).some(ex => groupIdOf(ex) === groupId)).length;
+}
+
+/**
+ * Borra el historial de un grupo de progresión: se quita de cada entrenamiento guardado
+ * (si un entrenamiento se queda sin ejercicios, se borra entero). El ejercicio sigue
+ * en el catálogo y en las rutinas. Devuelve cuántas sesiones se borraron.
+ */
+export async function clearGroupHistory(groupId) {
+    if (!state.user) return 0;
+    const ops = [];
+    let count = 0;
+    (state.workoutLogs || []).forEach(log => {
+        const exercises = log.exercises || [];
+        if (!exercises.some(ex => groupIdOf(ex) === groupId)) return;
+        count++;
+        const remaining = exercises.filter(ex => groupIdOf(ex) !== groupId);
+        const ref = FB.doc(FB.db, 'users', state.user.uid, 'workoutLogs', log.id);
+        ops.push(remaining.length === 0 ? FB.deleteDoc(ref) : FB.updateDoc(ref, { exercises: remaining }));
+        log.exercises = remaining; // la copia local se actualiza ya
+    });
+    await Promise.all(ops);
+    state.workoutLogs = (state.workoutLogs || []).filter(log => (log.exercises || []).length > 0);
+    return count;
+}
+
+/** Otros ejercicios que continúan la progresión de este (comparten su historial). */
+function linkedVariants(entry) {
+    return (state.exerciseLibrary || []).filter(e => e.id !== entry.id && e.groupId === groupOfEntry(entry));
+}
+
 function findByName(name, exceptId) {
     const key = nameKey(name);
     return getLibrary().find(e => e.id !== exceptId && nameKey(e.name) === key) || null;
@@ -441,10 +474,23 @@ export function pickReplacement(routineId, oldExId, refreshUI) {
         onPick: async (entry) => {
             try {
                 let keep = false;
-                if (!hasHistory(entry) && !entry.groupId) {
+                // Solo puede continuar la progresión un ejercicio propio (no una variante de otro)
+                // al que nadie más siga
+                const canLink = !entry.groupId && linkedVariants(entry).length === 0;
+                if (canLink && !hasHistory(entry)) {
                     keep = await Utils.confirmAction(
                         `«${entry.name}» todavía no tiene historial. ¿Quieres que continúe la progresión de «${oldEx.name}»? Su gráfica seguirá desde donde la dejó «${oldEx.name}».`,
                         'Mantener progresión', { okText: 'Sí, mantener', cancelText: 'No, empezar de cero' });
+                } else if (canLink) {
+                    // Ya tiene historial: para continuar la progresión hay que borrarlo antes
+                    const sessions = countGroupHistory(groupOfEntry(entry));
+                    const clear = await Utils.confirmAction(
+                        `«${entry.name}» ya tiene historial (${sessions} ${sessions === 1 ? 'sesión' : 'sesiones'}). Para que continúe la progresión de «${oldEx.name}» hay que borrar ese historial y empezará como un ejercicio nuevo. ¿Borrar su historial y continuar la progresión? Si eliges no, se cambia conservando su propio historial.`,
+                        'Tiene historial', { okText: 'Borrar historial y continuar', cancelText: 'No, conservar su historial', isDanger: true });
+                    if (clear) {
+                        await clearGroupHistory(groupOfEntry(entry));
+                        keep = true;
+                    }
                 }
                 await replaceWithExisting(routineId, oldExId, entry, keep);
                 if (refreshUI) refreshUI();
