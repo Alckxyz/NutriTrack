@@ -13,6 +13,7 @@
 //   rutina, sus ejercicios se quedaban en la base de datos). Se buscan en las rutinas
 //   que aparecen en el historial de entrenamientos.
 
+import { getLibrary } from './exercise-library.js';
 import * as FB from './firebase-config.js';
 import { state } from './state.js';
 import { t } from './i18n.js';
@@ -90,8 +91,9 @@ function collectExercises() {
         });
     });
 
-    // Ejercicios creados en el catálogo que aún no están en ninguna rutina
-    (state.exerciseLibrary || []).forEach(e => {
+    // Ejercicios del catálogo que aún no están en ninguna rutina: los creados aquí y
+    // los ejercicios agregados de la primera versión (guardaban su configuración aparte)
+    getLibrary().forEach(e => {
         // Un ejercicio que continúa la progresión de otro va en el grupo de ese otro
         const g = getGroup(String(e.groupId || e.id), e.name);
         if (!g.routines.length) g.name = e.name || g.name;

@@ -67,7 +67,7 @@ async function clearCurrentHistory() {
     }
 }
 
-export function showProgression(groupId) {
+export async function showProgression(groupId) {
     currentGroupId = groupId;
     const modal = document.getElementById('progression-modal');
     const select = document.getElementById('progression-group-select');
@@ -90,7 +90,8 @@ export function showProgression(groupId) {
 
     // Ejercicio de "Mis Ejercicios" que aún no está en rutinas ni tiene historial
     if (groupId && !groupsMap.has(groupId)) {
-        const entry = (state.exerciseLibrary || []).find(e => (e.groupId || e.id) === groupId);
+        const lib = await import('./exercise-library.js');
+        const entry = lib.getLibrary().find(e => (e.groupId || e.id) === groupId);
         groupsMap.set(groupId, entry?.name || 'Ejercicio');
     }
 
