@@ -57,8 +57,8 @@ export function renderRoutines() {
     const list = document.getElementById('routines-list');
     const expandedRoutines = state.expandedRoutines;
     const routineSelect = document.getElementById('routine-select');
-    const planSelect = document.getElementById('exercise-plan-select');
-    const managePlansBtn = document.getElementById('manage-exercise-plans-btn');
+    const planSelect = null; // ahora es un botón que abre la ventana de planes
+    const managePlansBtn = null;
     if (!list) return;
 
     updatePlanSelector(planSelect, managePlansBtn, renderRoutines);
@@ -110,9 +110,9 @@ export function renderRoutines() {
             </div>
         </div>
         <div class="exercise-items">${(routine.exercises || []).map(ex => getExerciseItemHTML(ex, routine, state)).join('')}</div>
-        <div class="meal-footer" style="display: flex; gap: 8px;">
-            <button class="add-btn add-ex-trigger" style="flex: 1;">${t('add_exercise')}</button>
-            <button class="add-btn add-extra-trigger" style="flex: 1;" title="Añadir uno de tus ejercicios agregados">⭐ Agregado</button>
+        <div class="meal-footer routine-footer">
+            <button class="routine-add-btn add-ex-trigger">${t('add_exercise')}</button>
+            <button class="routine-add-btn add-extra-trigger" title="Añadir uno de tus ejercicios agregados">⭐ Agregado</button>
         </div>`;
 
         attachRoutineEvents(card, routine);

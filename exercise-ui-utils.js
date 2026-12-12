@@ -2,25 +2,17 @@ import { state } from './state.js';
 import { t } from './i18n.js';
 import * as Logic from './exercise-logic.js';
 
+/** Botón con el plan actual: abre la ventana de planes (antes era una lista y una tuerca). */
 export function updatePlanSelector(planSelect, managePlansBtn, renderRoutines) {
-    if (!planSelect) return;
-    planSelect.innerHTML = '';
-    state.exercisePlans.forEach(p => {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.name;
-        if (state.currentExercisePlanId === p.id) opt.selected = true;
-        planSelect.appendChild(opt);
-    });
-    planSelect.onchange = (e) => {
-        import('./exercise-logic-plan.js').then(m => m.selectExercisePlan(e.target.value, renderRoutines));
+    const btn = document.getElementById('exercise-plan-open-btn');
+    const nameEl = document.getElementById('exercise-plan-name');
+    if (!btn) return;
+    const current = state.exercisePlans.find(p => p.id === state.currentExercisePlanId) || state.exercisePlans[0];
+    if (nameEl) nameEl.textContent = current ? current.name : 'Plan';
+    btn.onclick = () => {
+        document.getElementById('exercise-plans-modal').style.display = 'block';
+        import('./exercise-logic-plan.js').then(m => m.renderExercisePlansManagementList(renderRoutines));
     };
-    if (managePlansBtn) {
-        managePlansBtn.onclick = () => {
-            document.getElementById('exercise-plans-modal').style.display = 'block';
-            import('./exercise-logic-plan.js').then(m => m.renderExercisePlansManagementList(renderRoutines));
-        };
-    }
 }
 
 export function updateRoutineSelector(routineSelect, routinesOfPlan, renderRoutines) {

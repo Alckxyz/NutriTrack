@@ -401,3 +401,64 @@ button {
 .exercise-item.extra-last {
     opacity: 0.6;
 }
+
+/* Botones "+ Ejercicio" y "⭐ Agregado" de cada rutina: solo con la rutina desplegada
+   (la regla .routine-card.collapsed .meal-footer de style.css los oculta) y en los
+   colores de la app en vez de blanco */
+.routine-footer {
+    display: flex;
+    gap: 8px;
+}
+.routine-card.collapsed .routine-footer {
+    display: none;
+}
+.routine-add-btn {
+    flex: 1;
+    background: rgba(61, 154, 95, 0.12);
+    color: #8fd8a8;
+    border: 1px solid rgba(61, 154, 95, 0.45);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.routine-add-btn:hover {
+    background: rgba(61, 154, 95, 0.22);
+}
+
+/* Botón del plan actual (abre "Mis planes") */
+.plan-open-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 38px;
+    padding: 6px 12px;
+    font-size: 0.9rem;
+    color: var(--text);
+    background: var(--card-bg-alt);
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    cursor: pointer;
+    max-width: 220px;
+}
+.plan-open-btn #exercise-plan-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.plan-open-caret { color: var(--primary); font-size: 0.8rem; }
+.plan-item.current { border-color: var(--primary); }
+.plan-item.current .plan-name { color: #8fd8a8; }
+
+/* "+ Nueva Rutina" con el icono de ordenar rutinas debajo */
+.add-routine-column {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+.reorder-routines-icon {
+    padding: 4px 10px;
+    font-size: 1rem;
+    line-height: 1;
+}

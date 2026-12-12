@@ -137,18 +137,20 @@
                 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
                     <h2 data-t="routines_title" style="margin-bottom: 0;">Mis Rutinas</h2>
                     <div id="exercise-plan-selector-container" style="display: flex; align-items: center; gap: 6px;">
-                        <select id="exercise-plan-select" class="settings-select" style="padding: 6px 10px; font-size: 0.9rem; width: auto; min-width: 140px; height: 38px; border-color: var(--primary);"></select>
-                        <button id="manage-exercise-plans-btn" class="edit-btn-mini" title="Gestionar planes" style="padding: 6px 10px; height: 38px;">⚙️</button>
+                        <!-- Abre la ventana de planes: elegir, renombrar, borrar o crear uno nuevo -->
+                        <button id="exercise-plan-open-btn" class="plan-open-btn" title="Mis planes"><span id="exercise-plan-name"></span> <span class="plan-open-caret">▾</span></button>
                     </div>
                     <div id="routine-selector-container" class="hidden" style="display: flex; align-items: center; gap: 6px;">
                         <select id="routine-select" class="settings-select" style="padding: 6px 10px; font-size: 0.9rem; width: auto; min-width: 160px; height: 38px;"></select>
                         <button id="manage-routines-btn" class="edit-btn-mini" title="Gestionar rutinas" style="padding: 6px 10px; height: 38px;">⚙️</button>
                     </div>
                 </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start;">
                     <button id="manage-exercises-btn" class="secondary-btn" data-t="manage_exercises_btn">📋 Mis Ejercicios</button>
-                    <button id="reorder-routines-btn" class="secondary-btn">↕️ Cambiar orden de las rutinas</button>
-                    <button id="add-routine-btn" class="add-btn" data-t="add_routine">+ Nueva Rutina</button>
+                    <div class="add-routine-column">
+                        <button id="add-routine-btn" class="add-btn" data-t="add_routine">+ Nueva Rutina</button>
+                        <button id="reorder-routines-btn" class="edit-btn-mini reorder-routines-icon" title="Cambiar orden de las rutinas" aria-label="Cambiar orden de las rutinas">↕️</button>
+                    </div>
                 </div>
             </div>
 

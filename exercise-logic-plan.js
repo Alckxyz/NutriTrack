@@ -28,36 +28,71 @@ export function initExercisePlansLogic(refreshUI) {
                 id: newId,
                 name: 'Nuevo Plan'
             });
+            // El plan nuevo pasa a ser el actual y se abre su nombre para cambiarlo
+            state.currentExercisePlanId = newId;
             import('./state.js').then(m => m.saveState(() => {
-                renderExercisePlansManagementList(refreshUI);
+                renderExercisePlansManagementList(refreshUI, newId);
                 if (refreshUI) refreshUI();
             }));
         };
     }
 }
 
-export function renderExercisePlansManagementList(refreshUI) {
+/**
+ * Ventana "Mis planes": tocar un plan lo abre; ✏️ cambia su nombre; × lo borra.
+ * @param {string} editId plan cuyo nombre se abre para editar (al crearlo)
+ */
+export function renderExercisePlansManagementList(refreshUI, editId = null) {
     const list = document.getElementById('exercise-plans-list');
     if (!list) return;
     list.innerHTML = '';
     state.exercisePlans.forEach(plan => {
+        const isCurrent = plan.id === state.currentExercisePlanId;
+        const routineCount = state.routines.filter(r => (r.planId || 'ep1') === plan.id).length;
         const item = document.createElement('div');
-        item.className = 'library-item';
+        item.className = 'library-item plan-item' + (isCurrent ? ' current' : '');
         item.innerHTML = `
-            <div style="flex: 1;"><input type="text" class="plan-name-input" value="${Utils.escapeHtml(plan.name)}" style="background: transparent; border: none; color: white; width: 100%;"></div>
-            <div class="library-item-actions"><button class="delete-btn" style="padding: 4px 8px;">×</button></div>
+            <div class="plan-item-main" style="flex: 1; min-width: 0; cursor: pointer;">
+                <strong class="plan-name">${isCurrent ? '✓ ' : ''}${Utils.escapeHtml(plan.name)}</strong>
+                <input type="text" class="plan-name-input hidden" value="${Utils.escapeHtml(plan.name)}" style="width: 100%;">
+                <br><small style="color: var(--text-light);">${routineCount} ${routineCount === 1 ? 'rutina' : 'rutinas'}</small>
+            </div>
+            <div class="library-item-actions" style="display: flex; gap: 4px;">
+                <button class="edit-btn-mini rename-plan" style="padding: 4px 8px;" title="Cambiar nombre">✏️</button>
+                <button class="delete-btn" style="padding: 4px 8px;" title="Borrar plan">×</button>
+            </div>
         `;
+        const nameEl = item.querySelector('.plan-name');
         const nameInput = item.querySelector('.plan-name-input');
-        nameInput.onblur = () => {
+        const startRename = () => {
+            nameEl.classList.add('hidden');
+            nameInput.classList.remove('hidden');
+            nameInput.focus();
+            nameInput.select();
+        };
+        const saveName = () => {
             const newName = nameInput.value.trim();
             if (newName && newName !== plan.name) {
                 plan.name = newName;
                 import('./state.js').then(m => m.saveState(refreshUI));
             }
+            renderExercisePlansManagementList(refreshUI);
         };
-        item.querySelector('.delete-btn').onclick = async () => {
-            if (state.exercisePlans.length <= 1) return alert("Debes tener al menos un plan.");
-            const routineCount = state.routines.filter(r => (r.planId || 'ep1') === plan.id).length;
+        nameInput.onblur = saveName;
+        nameInput.onkeydown = (e) => { if (e.key === 'Enter') nameInput.blur(); };
+        nameInput.onclick = (e) => e.stopPropagation();
+        item.querySelector('.rename-plan').onclick = (e) => { e.stopPropagation(); startRename(); };
+
+        // Tocar el plan: se abre y se cierra la ventana
+        item.querySelector('.plan-item-main').onclick = () => {
+            if (!nameInput.classList.contains('hidden')) return;
+            document.getElementById('exercise-plans-modal').style.display = 'none';
+            if (!isCurrent) selectExercisePlan(plan.id, refreshUI);
+        };
+
+        item.querySelector('.delete-btn').onclick = async (e) => {
+            e.stopPropagation();
+            if (state.exercisePlans.length <= 1) return Utils.showToast("Debes tener al menos un plan.");
             const message = routineCount > 0
                 ? `¿Borrar este plan y sus ${routineCount} rutina(s) con sus ejercicios? El historial de entrenamientos se conserva.`
                 : "¿Borrar este plan?";
@@ -78,6 +113,7 @@ export function renderExercisePlansManagementList(refreshUI) {
             }
         };
         list.appendChild(item);
+        if (plan.id === editId) startRename();
     });
 }
 

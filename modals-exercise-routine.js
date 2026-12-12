@@ -18,7 +18,8 @@ export const routineModals = `
     <div id="exercise-plans-modal" class="modal">
         <div class="modal-content" style="max-width: 400px;">
             <span class="close-btn">&times;</span>
-            <h2 data-t="manage_exercise_plans_title">Gestionar Planes de Entrenamiento</h2>
+            <h2>Mis planes</h2>
+            <p style="font-size: 0.75rem; color: var(--text-light); margin: 0.25rem 0 0 0;">Toca un plan para verlo. ✏️ cambia el nombre.</p>
             <div id="exercise-plans-list" class="library-list" style="margin: 1rem 0; max-height: 300px;">
                 <!-- List of exercise plans with rename/delete -->
             </div>
