@@ -257,7 +257,11 @@ function attachExerciseEvents(card, routine) {
                 const isTime = ex.trackingMode === 'time';
                 
                 if (state.activeWorkout && state.activeWorkout.routineId === routine.id) {
-                    if (isTime) {
+                    if (dot.classList.contains('done')) {
+                        // Serie ya hecha: solo se abre para corregir reps o peso
+                        // (sin cronómetro, sin descanso y sin cambiar la serie en curso)
+                        import('./workout-logic.js').then(m => m.openSetEditor(routine.id, exId, idx, { editOnly: true }));
+                    } else if (isTime) {
                         Promise.all([import('./exercise-timer.js'), import('./workout-logic.js')]).then(([m, wl]) => {
                             // Marca de la serie anterior: suena un aviso distinto al llegar a ese segundo
                             const prev = wl.getPreviousSetTime(exId, idx);
@@ -270,10 +274,9 @@ function attachExerciseEvents(card, routine) {
                         });
                     } else {
                         // Serie nueva: el descanso empieza ya, mientras se anotan los datos
-                        // (como en los ejercicios por tiempo). Si se edita una serie ya hecha, no.
-                        const alreadyDone = dot.classList.contains('done');
+                        // (como en los ejercicios por tiempo)
                         import('./workout-logic.js').then(m => m.openSetEditor(routine.id, exId, idx,
-                            alreadyDone ? {} : { startRestNow: true, cancelRestOnCancel: true }));
+                            { startRestNow: true, cancelRestOnCancel: true }));
                     }
                 } else {
                     // Sin entreno iniciado en esta rutina no se pueden marcar series

@@ -16,6 +16,8 @@ export function initWorkoutLogic(refreshUI) {
             if (await Utils.confirmAction("¿Descartar entrenamiento por completo? Se perderá el progreso de esta sesión.", "Descartar", { okText: "Descartar", isDanger: true })) {
                 state.activeWorkout = null;
                 persistActiveWorkout();
+                // Si había un descanso o un ejercicio por tiempo en marcha, se para
+                stopAnyTimer();
                 document.getElementById('workout-session-modal').style.display = 'none';
                 if (refreshUI) refreshUI();
             }
@@ -59,6 +61,11 @@ export function initWorkoutLogic(refreshUI) {
 
 let isFinishing = false;
 
+/** Para el cronómetro que esté en marcha (descanso o ejercicio por tiempo) y quita su cuenta atrás. */
+function stopAnyTimer() {
+    import('./exercise-timer.js').then(m => m.cancelTimer()).catch(err => console.warn('No se pudo parar el cronómetro', err));
+}
+
 /** Guarda el entrenamiento en el historial y lo cierra, sin pedir confirmación. */
 export async function finishWorkout(refreshUI) {
     if (!state.activeWorkout || isFinishing) return;
@@ -75,6 +82,8 @@ export async function finishWorkout(refreshUI) {
         if (success) {
             state.activeWorkout = null;
             persistActiveWorkout();
+            // Si había un descanso o un ejercicio por tiempo en marcha, se para
+            stopAnyTimer();
             const sessionModal = document.getElementById('workout-session-modal');
             if (sessionModal) sessionModal.style.display = 'none';
             // Sonido de festejo y ventana de felicitación con los datos del entreno
@@ -176,14 +185,17 @@ export function openSetEditor(routineId, exerciseId, setIndex, options = {}) {
         return;
     }
 
-    // Set indices for active workout tracking
-    state.activeWorkout.currentExerciseIndex = exIndex;
-    state.activeWorkout.currentSetIndex = setIndex;
+    const editOnly = !!options.editOnly;
+    // Al corregir una serie ya hecha no se cambia la serie en curso
+    if (!editOnly) {
+        state.activeWorkout.currentExerciseIndex = exIndex;
+        state.activeWorkout.currentSetIndex = setIndex;
+    }
 
     let restStarted = false;
     setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, (info) => {
-        _pendingSetInfo = info;
-    });
+        _pendingSetInfo = { ...info, editOnly };
+    }, { editOnly });
     if (options.startRestNow && _pendingSetInfo) {
         restStarted = startRestForSet(exIndex, setIndex);
         _pendingSetInfo.restStarted = restStarted;
@@ -200,7 +212,7 @@ export function openSetEditor(routineId, exerciseId, setIndex, options = {}) {
 async function saveCurrentSet(refreshUI) {
     if (!state.activeWorkout || !_pendingSetInfo) return;
 
-    const { routineId, exerciseId, setIndex, exIndex, restStarted } = _pendingSetInfo;
+    const { routineId, exerciseId, setIndex, exIndex, restStarted, editOnly } = _pendingSetInfo;
     
     if (exIndex === -1 || !state.activeWorkout.exercises[exIndex]) {
         document.getElementById('set-log-popup').style.display = 'none';
@@ -229,6 +241,10 @@ async function saveCurrentSet(refreshUI) {
     };
     // Update or add
     const existingIdx = currentExSession.sets.findIndex(s => s.setIndex === setIndex);
+    // Al corregir una serie se mantiene la hora en que se hizo
+    if (existingIdx !== -1 && editOnly && currentExSession.sets[existingIdx].createdAt) {
+        setRecord.createdAt = currentExSession.sets[existingIdx].createdAt;
+    }
     if (existingIdx !== -1) currentExSession.sets[existingIdx] = setRecord;
     else currentExSession.sets.push(setRecord);
     persistActiveWorkout();
@@ -298,6 +314,15 @@ async function saveCurrentSet(refreshUI) {
 
     // 3. Ocultar el popup
     document.getElementById('set-log-popup').style.display = 'none';
+
+    // Corrección de una serie ya hecha: solo se guardan los datos nuevos
+    // (sin descanso, sin avanzar y sin terminar el entreno)
+    if (editOnly) {
+        _pendingSetInfo = null;
+        Utils.showToast('✏️ Serie corregida');
+        if (refreshUI) refreshUI();
+        return;
+    }
 
     // 4. Descanso (no hace falta tras la última serie del entrenamiento).
     // Si ya empezó al acabar el tiempo del ejercicio, no se reinicia.

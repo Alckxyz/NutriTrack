@@ -118,7 +118,8 @@ export function openFinishWorkoutModal() {
 /**
  * Prepares and displays the set editor popup.
  */
-export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSetInfoAssigned) {
+export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSetInfoAssigned, options = {}) {
+    const editOnly = !!options.editOnly;
     if (!state.activeWorkout || !state.activeWorkout.exercises || exIndex === -1) return;
     
     const routine = state.routines.find(r => r.id === routineId);
@@ -140,7 +141,7 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
 
     onSetInfoAssigned({ routineId, exerciseId, setIndex, exIndex });
 
-    title.textContent = t('set_x_of_y')
+    title.textContent = (editOnly ? '✏️ Corregir ' : '') + t('set_x_of_y')
         .replace('{x}', setIndex + 1)
         .replace('{y}', exercise.sets);
     
@@ -149,7 +150,9 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
     const currentExSession = state.activeWorkout.exercises[exIndex];
     if (!currentExSession) return;
 
-    const lastLoggedSet = currentExSession.sets[currentExSession.sets.length - 1];
+    // Al corregir una serie se muestran sus propios datos; si no, los de la última anotada
+    const editedSet = editOnly ? currentExSession.sets.find(s => s.setIndex === setIndex) : null;
+    const lastLoggedSet = editedSet || currentExSession.sets[currentExSession.sets.length - 1];
     
     const unitLabel = exercise.weightUnit === 'plates' ? t('unit_plates') : 'kg';
     // En ejercicios de peso corporal el campo es lastre extra, así que no se añade etiqueta
@@ -209,7 +212,11 @@ export function setupSetEditorUI(routineId, exerciseId, setIndex, exIndex, onSet
     const isLastEx = exIndex === state.activeWorkout.exercises.length - 1;
     const isLastSet = isLastSetOfEx;
     
-    if (isLastEx && isLastSet) {
+    if (editOnly) {
+        saveBtn.textContent = '💾 Guardar cambios';
+        saveBtn.style.background = 'var(--primary)';
+        saveBtn.style.color = '';
+    } else if (isLastEx && isLastSet) {
         saveBtn.textContent = t('finish_workout_now');
         saveBtn.style.background = 'var(--secondary)';
         saveBtn.style.color = 'var(--on-secondary)';

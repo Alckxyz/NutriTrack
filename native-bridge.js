@@ -52,8 +52,11 @@ function describeWorkout() {
     const ex = w.exercises[exIdx];
     const totalSets = parseInt(ex?.targetSets) || 0;
     const setNum = Math.min((w.currentSetIndex || 0) + 1, totalSets || 1);
+    // Series ya hechas de este ejercicio: son los círculos llenos de la notificación
+    const setsDone = Math.min((ex?.sets || []).length, totalSets);
     return {
-        setNum: totalSets ? setNum : 0,
+        // (el campo se llama setNum, pero la app Android llena tantos círculos como este número)
+        setNum: totalSets ? setsDone : 0,
         totalSets,
         title: ex?.exerciseName || w.routineName || 'Entrenamiento',
         text: totalSets
