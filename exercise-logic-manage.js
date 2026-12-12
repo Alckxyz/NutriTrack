@@ -216,13 +216,23 @@ export function renderManageExercisesList(refreshUI) {
         return;
     }
 
+    // Grupos que están en "Ejercicios agregados": cuentan como en uso, igual que en una rutina
+    const extraIds = new Set((state.extraExercises || []).map(e => String(e.id)));
+    const extraGroups = new Set(extraIds);
+    getLibrary().forEach(e => { if (extraIds.has(String(e.id))) extraGroups.add(String(e.groupId || e.id)); });
+
     exercises.forEach(g => {
-        const where = g.routines.length > 0
-            ? `${t('in_routines')}: ${g.routines.map(r => Utils.escapeHtml(r)).join(', ')}`
+        const inExtras = extraGroups.has(String(g.gid));
+        const places = [
+            ...g.routines.map(r => Utils.escapeHtml(r)),
+            ...(inExtras ? ['⭐ Ejercicios agregados'] : [])
+        ];
+        const where = places.length > 0
+            ? `${t('in_routines')}: ${places.join(', ')}`
             : `<span style="color:#ffb74d;">${(g.leftoverCount > 0 || g.orphanCount > 0) ? t('in_deleted_routine') : t('only_history')}</span>`;
         const history = `${g.logCount} ${g.logCount === 1 ? t('workout_singular') : t('workout_plural')}`;
-        // Indicador de uso: verde si está en alguna rutina, gris si no
-        const inUse = g.routines.length > 0;
+        // Indicador de uso: verde si está en alguna rutina o en ejercicios agregados, gris si no
+        const inUse = g.routines.length > 0 || inExtras;
         const badge = inUse
             ? `<span style="font-size: 0.65rem; font-weight: bold; color: #81c784; background: rgba(129,199,132,0.15); border: 1px solid rgba(129,199,132,0.4); padding: 1px 6px; border-radius: 10px; white-space: nowrap;">● ${t('exercise_in_use')}</span>`
             : `<span style="font-size: 0.65rem; font-weight: bold; color: var(--text-light); background: rgba(255,255,255,0.05); border: 1px solid var(--border); padding: 1px 6px; border-radius: 10px; white-space: nowrap;">○ ${t('exercise_not_in_use')}</span>`;
@@ -233,7 +243,7 @@ export function renderManageExercisesList(refreshUI) {
 
         const item = document.createElement('div');
         item.className = 'library-item';
-        const extraTag = (state.extraExercises || []).some(e => e.id === g.gid)
+        const extraTag = inExtras
             ? `<span style="font-size: 0.65rem; color: #ffd54f;" title="Ejercicio agregado">⭐</span>` : '';
         item.innerHTML = `
             <div class="library-item-info" style="flex: 1; min-width: 0;">
