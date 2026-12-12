@@ -20,6 +20,9 @@ export function initProgressionUI() {
         addManualBtn.onclick = () => openManualLogModal();
     }
 
+    const clearBtn = document.getElementById('clear-progression-history-btn');
+    if (clearBtn) clearBtn.onclick = () => clearCurrentHistory();
+
     if (select) {
         select.onchange = (e) => {
             currentGroupId = e.target.value;
@@ -35,6 +38,33 @@ export function initProgressionUI() {
             renderChart();
         };
     });
+}
+
+/** Borra el historial del ejercicio que se está viendo (el ejercicio sigue en tu lista y rutinas). */
+async function clearCurrentHistory() {
+    if (!state.user || !currentGroupId) return;
+    const lib = await import('./exercise-library.js');
+    const count = lib.countGroupHistory(currentGroupId);
+    const select = document.getElementById('progression-group-select');
+    const name = select?.options[select.selectedIndex]?.textContent || 'este ejercicio';
+    if (count === 0) return Utils.showToast('Este ejercicio no tiene historial');
+    const ok = await Utils.confirmAction(
+        `¿Borrar el historial de «${name}»? Se borran sus ${count} ${count === 1 ? 'sesión guardada' : 'sesiones guardadas'} y su gráfica de progreso. El ejercicio sigue en tu lista y en tus rutinas. No se puede deshacer.`,
+        'Borrar historial', { okText: 'Borrar historial', isDanger: true });
+    if (!ok) return;
+    try {
+        await lib.clearGroupHistory(currentGroupId);
+        Utils.showToast('🧹 Historial borrado');
+        renderChart();
+        // Si "Mis Ejercicios" está abierta detrás, se actualiza su lista
+        const manage = document.getElementById('manage-exercises-modal');
+        if (manage && manage.style.display === 'block') {
+            import('./exercise-logic-manage.js').then(m => m.renderManageExercisesList());
+        }
+    } catch (e) {
+        console.error('Error borrando historial:', e);
+        Utils.showToast('❌ Error');
+    }
 }
 
 export function showProgression(groupId) {
@@ -58,6 +88,12 @@ export function showProgression(groupId) {
         });
     });
 
+    // Ejercicio de "Mis Ejercicios" que aún no está en rutinas ni tiene historial
+    if (groupId && !groupsMap.has(groupId)) {
+        const entry = (state.exerciseLibrary || []).find(e => (e.groupId || e.id) === groupId);
+        groupsMap.set(groupId, entry?.name || 'Ejercicio');
+    }
+
     select.innerHTML = '';
     groupsMap.forEach((name, gid) => {
         const opt = document.createElement('option');
@@ -67,6 +103,8 @@ export function showProgression(groupId) {
         select.appendChild(opt);
     });
 
+    // Por encima de "Mis Ejercicios" y por debajo de la ventana de sesión pasada (1600)
+    modal.style.zIndex = '1500';
     modal.style.display = 'block';
     renderChart();
 }

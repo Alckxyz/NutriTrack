@@ -29,6 +29,8 @@ export const statsModals = `
                     <!-- History and notes will be injected here -->
                 </div>
             </div>
+            <!-- Borra todas las sesiones guardadas de este ejercicio (el ejercicio se conserva) -->
+            <button id="clear-progression-history-btn" class="delete-btn" style="width: 100%; margin-top: 1rem; padding: 10px;">🧹 Borrar historial de este ejercicio</button>
         </div>
     </div>
 
