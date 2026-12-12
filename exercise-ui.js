@@ -190,7 +190,9 @@ function attachRoutineEvents(card, routine) {
         });
     };
 
-    card.querySelector('.add-ex-trigger').onclick = () => Logic.addExercise(routine.id);
+    // Los ejercicios se crean en "Mis Ejercicios": aquí solo se elige uno existente
+    card.querySelector('.add-ex-trigger').onclick = () =>
+        import('./exercise-library.js').then(m => m.pickExerciseForRoutine(routine.id, () => renderRoutines()));
     // Ejercicios agregados: se eligen de tu lista y se añaden al final de esta rutina
     card.querySelector('.add-extra-trigger').onclick = () =>
         import('./extra-exercises.js').then(m => m.openExtraPicker(routine.id, () => renderRoutines()));
@@ -335,13 +337,8 @@ function attachExerciseEvents(card, routine) {
             };
         }
 
-        item.querySelector('.replace-ex').onclick = () => {
-            const modal = document.getElementById('replace-exercise-modal');
-            const nameIn = document.getElementById('replace-ex-name');
-            const keepCheck = document.getElementById('replace-ex-keep-prog');
-            const btn = document.getElementById('confirm-replace-btn');
-            nameIn.value = ex.name; modal.style.display = 'block';
-            btn.onclick = () => Logic.replaceExercise(routine.id, exId, nameIn.value.trim(), keepCheck.checked, () => { modal.style.display = 'none'; renderRoutines(); });
-        };
+        // Reemplazar: se elige otro ejercicio del catálogo (cada uno con su historial)
+        item.querySelector('.replace-ex').onclick = () =>
+            import('./exercise-library.js').then(m => m.pickReplacement(routine.id, exId, () => renderRoutines()));
     });
 }

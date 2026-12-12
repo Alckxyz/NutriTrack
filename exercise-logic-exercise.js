@@ -167,32 +167,55 @@ export function addExercise(routineId) {
     const titleEl = document.getElementById('ex-modal-title');
     if (titleEl) titleEl.textContent = t('add_exercise');
     modal.style.zIndex = '';
+    setDuplicateHint('');
     modal.style.display = 'block';
     setTimeout(() => dom.exName.focus(), 10);
 }
 
-/** Valor especial del campo de rutina: el formulario está creando/editando un ejercicio agregado. */
-export const EXTRA_FORM_ID = '__extra__';
+/** Valor especial del campo de rutina: el formulario crea/edita un ejercicio del catálogo. */
+export const LIBRARY_FORM_ID = '__library__';
 
-/** Formulario de ejercicio para crear (extra = null) o editar un ejercicio agregado. */
-export function openExtraExerciseForm(extra) {
-    addExercise(EXTRA_FORM_ID);
+/** Aviso bajo el nombre si ya hay otro ejercicio con ese nombre en el catálogo. */
+function setDuplicateHint(text) {
+    let hint = document.getElementById('ex-duplicate-hint');
+    if (!hint) {
+        hint = document.createElement('small');
+        hint.id = 'ex-duplicate-hint';
+        hint.style.cssText = 'display: block; margin-top: 4px; color: #ffb74d; font-size: 0.75rem;';
+        dom.exName.insertAdjacentElement('afterend', hint);
+    }
+    hint.textContent = text || '';
+    hint.style.display = text ? 'block' : 'none';
+}
+
+/**
+ * Formulario de ejercicio para crear (entry = null) o editar un ejercicio del catálogo.
+ * Es el único sitio donde se crean ejercicios.
+ */
+export function openLibraryExerciseForm(entry) {
+    addExercise(LIBRARY_FORM_ID);
     const modal = dom.exerciseModal;
     if (!modal || modal.style.display !== 'block') return;
-    // Por encima de la ventana "Mis Ejercicios"
-    modal.style.zIndex = '2000';
+    modal.style.zIndex = '2000'; // por encima de "Mis Ejercicios"
+    setExistingHint(false);
     const titleEl = document.getElementById('ex-modal-title');
-    if (extra) {
-        // Editando: no se carga la configuración de otro ejercicio por el nombre
-        dom.exName.oninput = null;
-        dom.exName.onchange = null;
-        fillFormWithExercise(extra);
-        dom.exName.value = extra.name || '';
-        dom.exEditId.value = extra.id;
-        if (titleEl) titleEl.textContent = '⭐ Editar ejercicio agregado';
+    if (entry) {
+        fillFormWithExercise(entry);
+        dom.exName.value = entry.name || '';
+        dom.exEditId.value = entry.id;
+        if (titleEl) titleEl.textContent = '✏️ Editar ejercicio';
     } else if (titleEl) {
-        titleEl.textContent = '⭐ Nuevo ejercicio agregado';
+        titleEl.textContent = '➕ Nuevo ejercicio';
     }
+    // Aquí no se copia otro ejercicio por el nombre: solo se avisa si ya existe
+    const checkName = () => import('./exercise-library.js').then(m => {
+        const key = dom.exName.value.trim().toLowerCase();
+        const dup = key && m.getLibrary().find(e => e.id !== (entry?.id) && (e.name || '').trim().toLowerCase() === key);
+        setDuplicateHint(dup ? `⚠️ Ya existe «${dup.name}»: elígelo en vez de crear otro` : '');
+    });
+    dom.exName.oninput = checkName;
+    dom.exName.onchange = checkName;
+    setDuplicateHint('');
 }
 
 export function editExercise(routineId, exerciseId) {
@@ -308,11 +331,17 @@ export async function handleExerciseSubmit(e, refreshUI) {
 
     if (dom.exerciseModal) dom.exerciseModal.style.display = 'none';
 
-    // Ejercicio agregado (no pertenece a ninguna rutina): se guarda en su lista
-    if (routineId === EXTRA_FORM_ID) {
+    // Catálogo de ejercicios ("Mis Ejercicios"): el único sitio donde se crean
+    if (routineId === LIBRARY_FORM_ID) {
+        const { saveLibraryFromForm } = await import('./exercise-library.js');
+        const saved = await saveLibraryFromForm(editId, data);
+        if (!saved) {
+            // Nombre repetido: el formulario se vuelve a abrir para corregirlo
+            if (dom.exerciseModal) dom.exerciseModal.style.display = 'block';
+            return;
+        }
         if (dom.exerciseModal) dom.exerciseModal.style.zIndex = '';
-        const { saveExtraFromForm } = await import('./extra-exercises.js');
-        await saveExtraFromForm(editId, data);
+        setDuplicateHint('');
         const manageModal = document.getElementById('manage-exercises-modal');
         if (manageModal && manageModal.style.display === 'block') {
             import('./exercise-logic-manage.js').then(m => m.renderManageExercisesList(refreshUI));
@@ -389,17 +418,22 @@ export async function updateExercise(routineId, exerciseId, data) {
         // We do NOT want to propagate 'doneSeries' to other routines
         const { doneSeries, ...configData } = data;
 
-        // Ejercicio agregado: su lista también guarda la configuración nueva
-        if (ex.isExtra && Object.keys(configData).length > 0) {
-            import('./extra-exercises.js').then(m => m.syncExtraLibrary(groupId, configData)).catch(() => {});
+        // El catálogo ("Mis Ejercicios") también guarda la configuración nueva
+        if (Object.keys(configData).length > 0) {
+            import('./exercise-library.js').then(m => m.syncLibraryConfig(ex, configData)).catch(() => {});
         }
 
         // If there are configuration changes (weight, reps, sets, etc.), sync them to the group
         if (Object.keys(configData).length > 0) {
             state.routines.forEach(r => {
                 (r.exercises || []).forEach(e => {
-                    // Sync to all other exercises in the same group, but skip the one we already updated
-                    if (e.exerciseGroupId === groupId && e.id !== exerciseId) {
+                    // Sync to all other exercises in the same group, but skip the one we already updated.
+                    // Si el grupo tiene variantes (se mantuvo la progresión al reemplazar), solo
+                    // se sincroniza el mismo ejercicio: cada variante tiene su propia configuración.
+                    const sameExercise = (e.libraryId && ex.libraryId)
+                        ? e.libraryId === ex.libraryId
+                        : String(e.name || '').trim().toLowerCase() === String(ex.name || '').trim().toLowerCase();
+                    if (e.exerciseGroupId === groupId && e.id !== exerciseId && sameExercise) {
                         const docRef = FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', e.id);
                         updates.push(FB.updateDoc(docRef, configData));
                     }

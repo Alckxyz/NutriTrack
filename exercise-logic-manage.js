@@ -90,6 +90,15 @@ function collectExercises() {
         });
     });
 
+    // Ejercicios creados en el catálogo que aún no están en ninguna rutina
+    (state.exerciseLibrary || []).forEach(e => {
+        // Un ejercicio que continúa la progresión de otro va en el grupo de ese otro
+        const g = getGroup(String(e.groupId || e.id), e.name);
+        if (!g.routines.length) g.name = e.name || g.name;
+        if (e.createdAt && (g.createdMs === 0 || e.createdAt < g.createdMs)) g.createdMs = e.createdAt;
+        if (e.createdAt && e.createdAt > g.modifiedMs) g.modifiedMs = e.createdAt;
+    });
+
     leftoverExercises.forEach(ex => {
         const g = getGroup(groupIdOf(ex), ex.name || 'Ejercicio');
         g.instances.push({ routineId: ex.routineId, exerciseId: ex.id });
@@ -147,6 +156,8 @@ function formatDate(ms) {
 export function openManageExercisesModal(refreshUI) {
     const modal = document.getElementById('manage-exercises-modal');
     if (!modal) return;
+    const newBtn = document.getElementById('new-library-exercise-btn');
+    if (newBtn) newBtn.onclick = () => import('./exercise-logic-exercise.js').then(m => m.openLibraryExerciseForm(null));
     const search = document.getElementById('manage-exercises-search');
     if (search) {
         search.value = '';
@@ -226,9 +237,17 @@ export function renderManageExercisesList(refreshUI) {
                 <small style="color:var(--text-light);">${where}</small><br>
                 <small style="color:var(--text-light);">📈 ${history} · 📅 ${dateLine}</small>
             </div>
-            <div class="library-item-actions">
+            <div class="library-item-actions" style="display: flex; gap: 4px;">
+                <button class="edit-btn-mini edit-library-ex" style="padding: 4px 8px;" title="${t('edit_btn')}">✏️</button>
                 <button class="delete-btn" style="padding: 4px 8px;" title="${t('delete_btn')}">🗑️</button>
             </div>`;
+        item.querySelector('.edit-library-ex').onclick = () => {
+            import('./exercise-library.js').then(lib => {
+                const entry = lib.getEntry(g.gid);
+                if (!entry) return Utils.showToast('No se encontró la configuración de este ejercicio');
+                import('./exercise-logic-exercise.js').then(m => m.openLibraryExerciseForm(entry));
+            });
+        };
         item.querySelector('.delete-btn').onclick = async () => {
             const deleted = await deleteExerciseCompletely(g);
             if (deleted) {
@@ -280,8 +299,8 @@ export async function deleteExerciseCompletely(group) {
 
         await Promise.all(ops);
 
-        // Si era un ejercicio agregado, también sale de esa lista
-        await import('./extra-exercises.js').then(m => m.forgetExtra(group.gid)).catch(() => {});
+        // También sale del catálogo y de los ejercicios agregados
+        await import('./exercise-library.js').then(m => m.forgetFromLibrary(group.gid)).catch(() => {});
 
         // Rutinas de planes borrados que se quedan vacías: se borran también
         const touched = new Set(group.instances.map(i => i.routineId));

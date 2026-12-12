@@ -1,10 +1,11 @@
-// "Ejercicios agregados": ejercicios que no pertenecen a ninguna rutina, pero que se
-// pueden añadir a la rutina que quieras, antes o durante el entreno.
+// "Ejercicios agregados": ejercicios del catálogo (📋 Mis Ejercicios) que no pertenecen
+// a ninguna rutina, pero que se pueden añadir a la rutina que quieras, antes o durante
+// el entreno.
 //
 // Cómo se guardan:
-// - La lista (biblioteca) va en el documento del usuario: users/{uid}.extraExercises
-//   [{ id, name, sets, reps, weight, ...configuración }]. El id es también su
-//   exerciseGroupId, así el progreso es uno solo aunque se haga en rutinas distintas.
+// - La lista va en el documento del usuario: users/{uid}.extraExercises [{ id }].
+//   El id es el del catálogo (su exerciseGroupId), así el progreso es uno solo
+//   aunque se haga en rutinas distintas. La configuración sale del catálogo.
 // - Al añadir uno a una rutina se crea una copia normal dentro de la rutina
 //   (routines/{id}/exercises) con isExtra: true. Así funciona igual que cualquier
 //   otro ejercicio: círculos de series, cronómetro, historial y progresión.
@@ -18,102 +19,39 @@ import * as FB from './firebase-config.js';
 import { state, persistActiveWorkout } from './state.js';
 import * as Utils from './utils.js';
 
-/** Campos de configuración que se guardan en la biblioteca y en las copias. */
-const CONFIG_FIELDS = [
-    'name', 'partialRepsEnabled', 'sets', 'reps', 'minReps', 'maxReps', 'weight',
-    'weightUnit', 'weightPerPlate', 'trackingMode', 'timeMode', 'prepTime', 'stopDelay',
-    'loadMode', 'loadMultiplier', 'restBetweenSets', 'restBetweenExercises'
-];
+import { getEntry, addExistingToRoutine, ensureStored, openExercisePicker, entryIdOfInstance } from './exercise-library.js';
 
-function pickConfig(data) {
-    const out = {};
-    CONFIG_FIELDS.forEach(k => { if (data[k] !== undefined) out[k] = data[k]; });
-    return out;
-}
-
+/** Ejercicios agregados con su configuración del catálogo. */
 export function getExtras() {
-    return Array.isArray(state.extraExercises) ? state.extraExercises : [];
+    return (Array.isArray(state.extraExercises) ? state.extraExercises : [])
+        .map(e => getEntry(e.id))
+        .filter(Boolean)
+        .sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
 }
 
-export function isExtraGroup(groupId) {
-    return getExtras().some(e => e.id === groupId);
+function isInExtras(id) {
+    return (state.extraExercises || []).some(e => e.id === id);
 }
 
 async function saveExtras(list) {
     if (!state.user) return;
     state.extraExercises = list;
-    const ref = FB.doc(FB.db, 'users', state.user.uid);
-    await FB.setDoc(ref, { extraExercises: list }, { merge: true });
+    await FB.setDoc(FB.doc(FB.db, 'users', state.user.uid), { extraExercises: list }, { merge: true });
 }
 
-/** Crea o edita un ejercicio de la biblioteca (lo llama el formulario de ejercicio). */
-export async function saveExtraFromForm(editId, data) {
-    const config = pickConfig(data);
-    const list = getExtras().map(e => ({ ...e }));
-    if (editId) {
-        const idx = list.findIndex(e => e.id === editId);
-        if (idx === -1) return;
-        list[idx] = { ...list[idx], ...config };
-        await saveExtras(list);
-        // Las copias que ya están en rutinas se actualizan también
-        await syncCopies(editId, config);
-        Utils.showToast('✅ Ejercicio agregado actualizado');
-    } else {
-        list.push({ id: Utils.uuidv4(), ...config, createdAt: Date.now() });
-        await saveExtras(list);
-        Utils.showToast('⭐ Ejercicio agregado creado');
-    }
+/** Añade un ejercicio del catálogo a la lista de agregados. */
+async function addToExtras(entry) {
+    if (isInExtras(entry.id)) return;
+    await saveExtras([...(state.extraExercises || []), { id: entry.id }]);
+    Utils.showToast(`⭐ «${entry.name}» está en tus ejercicios agregados`);
 }
 
-async function syncCopies(groupId, config) {
-    if (!state.user) return;
-    const ops = [];
-    state.routines.forEach(r => (r.exercises || []).forEach(ex => {
-        if (ex.isExtra && ex.exerciseGroupId === groupId) {
-            ops.push(FB.updateDoc(FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', ex.id), config));
-        }
-    }));
-    await Promise.all(ops).catch(err => console.warn('No se pudieron actualizar las copias', err));
-}
-
-/**
- * Durante el entreno se ajustan peso/reps base de un ejercicio; si es un agregado,
- * la biblioteca se actualiza también (la llama updateExercise).
- */
-export function syncExtraLibrary(groupId, data) {
-    const config = pickConfig(data);
-    if (!Object.keys(config).length || !isExtraGroup(groupId)) return;
-    const list = getExtras().map(e => e.id === groupId ? { ...e, ...config } : e);
-    saveExtras(list).catch(err => console.warn('No se pudo actualizar el ejercicio agregado', err));
-}
-
-/** Borra un ejercicio de la biblioteca y lo quita de las rutinas (el historial se conserva). */
-export async function deleteExtra(extra) {
-    if (!state.user) return false;
-    if (state.activeWorkout && (state.activeWorkout.exercises || []).some(e => e.exerciseGroupId === extra.id)) {
-        Utils.showToast('⚠️ Está en el entreno en curso: termínalo antes de borrarlo');
-        return false;
-    }
-    const ok = await Utils.confirmAction(
-        `¿Borrar «${extra.name}» de tus ejercicios agregados? Se quitará de las rutinas donde esté añadido. Su historial de progreso se conserva.`,
-        'Borrar ejercicio agregado', { okText: 'Borrar', isDanger: true });
-    if (!ok) return false;
-    const ops = [];
-    state.routines.forEach(r => (r.exercises || []).forEach(ex => {
-        if (ex.isExtra && ex.exerciseGroupId === extra.id) {
-            ops.push(FB.deleteDoc(FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', ex.id)));
-        }
-    }));
-    await Promise.all(ops).catch(err => console.warn('No se pudieron quitar las copias', err));
-    await saveExtras(getExtras().filter(e => e.id !== extra.id));
-    Utils.showToast('🗑️ Ejercicio agregado borrado');
-    return true;
-}
-
-/** Quita de la biblioteca sin preguntar (lo usa el borrado completo de "Mis Ejercicios"). */
-export async function forgetExtra(groupId) {
-    if (!isExtraGroup(groupId)) return;
-    await saveExtras(getExtras().filter(e => e.id !== groupId));
+/** Lo quita de la lista de agregados (el ejercicio y su historial siguen en el catálogo). */
+async function removeFromExtras(id) {
+    // Los de la versión anterior guardaban aquí su configuración: se pasa al catálogo antes
+    await ensureStored(id);
+    await saveExtras((state.extraExercises || []).filter(e => e.id !== id));
+    Utils.showToast('Quitado de ejercicios agregados');
 }
 
 // ---- En las rutinas ----
@@ -146,24 +84,12 @@ export function sessionExerciseFrom(ex) {
 /** Añade un ejercicio agregado al final de la rutina (y al entreno, si está en curso en ella). */
 export async function attachExtra(routineId, extra, refreshUI) {
     if (!state.user) return;
-    const routine = state.routines.find(r => r.id === routineId);
-    if (!routine) return;
-    const maxOrder = (routine.exercises || []).reduce((m, e) => Math.max(m, e.order || 0), -1);
-    const data = {
-        ...pickConfig(extra),
-        exerciseGroupId: extra.id,
-        isExtra: true,
-        extraState: 'current',
-        order: maxOrder + 1,
-        doneSeries: [],
-        createdAt: FB.serverTimestamp()
-    };
     try {
-        const colRef = FB.collection(FB.db, 'users', state.user.uid, 'routines', routineId, 'exercises');
-        const docRef = await FB.addDoc(colRef, data);
+        const added = await addExistingToRoutine(routineId, extra, { isExtra: true, extraState: 'current' });
+        if (!added) return;
         // Entreno en curso en esta rutina: el ejercicio entra en la sesión al final
         if (state.activeWorkout && state.activeWorkout.routineId === routineId) {
-            state.activeWorkout.exercises.push(sessionExerciseFrom({ ...data, id: docRef.id }));
+            state.activeWorkout.exercises.push(sessionExerciseFrom(added));
             persistActiveWorkout();
         }
         Utils.showToast(`⭐ «${extra.name}» añadido a la rutina`);
@@ -262,7 +188,7 @@ export function openExtraPicker(routineId, refreshUI) {
     const modal = ensurePickerModal();
     const list = modal.querySelector('#extra-picker-list');
     const hint = modal.querySelector('#extra-picker-hint');
-    const inRoutine = new Set((routine.exercises || []).filter(e => e.isExtra && e.extraState !== 'last').map(e => e.exerciseGroupId));
+    const inRoutine = new Set((routine.exercises || []).filter(e => e.isExtra && e.extraState !== 'last').map(entryIdOfInstance));
     const extras = [...getExtras()].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
     const active = state.activeWorkout && state.activeWorkout.routineId === routineId;
     hint.textContent = active
@@ -272,7 +198,7 @@ export function openExtraPicker(routineId, refreshUI) {
 
     if (extras.length === 0) {
         list.innerHTML = `<div style="padding: 16px; text-align: center; color: var(--text-light); font-size: 0.85rem;">
-            Aún no tienes ejercicios agregados.<br>Créalos en <strong>📋 Mis Ejercicios</strong>.</div>`;
+            Aún no tienes ejercicios agregados.<br>Elígelos en <strong>📋 Mis Ejercicios</strong> → ⭐ Ejercicios agregados.</div>`;
     }
     extras.forEach(extra => {
         const already = inRoutine.has(extra.id);
@@ -302,20 +228,20 @@ export function openExtraPicker(routineId, refreshUI) {
 
 export function renderExtrasSection(container, refreshUI, onChange) {
     if (!container) return;
-    const extras = [...getExtras()].sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+    const extras = getExtras();
     const where = (id) => {
         const names = [];
         state.routines.forEach(r => {
-            if ((r.exercises || []).some(ex => ex.isExtra && ex.exerciseGroupId === id && ex.extraState !== 'last')) names.push(r.name || 'Rutina');
+            if ((r.exercises || []).some(ex => ex.isExtra && entryIdOfInstance(ex) === id && ex.extraState !== 'last')) names.push(r.name || 'Rutina');
         });
         return names;
     };
     container.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
             <h3 style="font-size: 0.95rem; margin: 0;">⭐ Ejercicios agregados</h3>
-            <button class="add-mini-btn new-extra-btn" style="padding: 4px 10px;">+ Nuevo</button>
+            <button class="add-mini-btn add-extra-btn" style="padding: 4px 10px;">+ Añadir</button>
         </div>
-        <p style="font-size: 0.72rem; color: var(--text-light); margin: 0 0 6px 0;">No pertenecen a ninguna rutina: añádelos a la que quieras con el botón «⭐ Agregado» de cada rutina.</p>
+        <p style="font-size: 0.72rem; color: var(--text-light); margin: 0 0 6px 0;">Elige ejercicios de tu lista para usarlos en la rutina que quieras con el botón «⭐ Agregado» de cada rutina.</p>
         <div class="extra-list library-list" style="margin-bottom: 0.75rem;"></div>`;
     const list = container.querySelector('.extra-list');
     if (extras.length === 0) {
@@ -331,23 +257,24 @@ export function renderExtrasSection(container, refreshUI, onChange) {
                 <strong>${Utils.escapeHtml(extra.name || 'Ejercicio')}</strong><br>
                 <small style="color: var(--text-light);">${extra.sets} series · ${extra.reps} ${isTime ? 'seg' : 'reps'}${routines.length ? ` · En: ${routines.map(n => Utils.escapeHtml(n)).join(', ')}` : ''}</small>
             </div>
-            <div class="library-item-actions" style="display: flex; gap: 4px;">
-                <button class="edit-btn-mini edit-extra" style="padding: 4px 8px;" title="Editar">✏️</button>
-                <button class="delete-btn delete-extra" style="padding: 4px 8px;" title="Borrar">🗑️</button>
+            <div class="library-item-actions">
+                <button class="delete-btn remove-extra-btn" style="padding: 4px 8px;" title="Quitar de ejercicios agregados">✕</button>
             </div>`;
-        item.querySelector('.edit-extra').onclick = () => openExtraForm(extra);
-        item.querySelector('.delete-extra').onclick = async () => {
-            if (await deleteExtra(extra)) {
-                if (onChange) onChange();
-                if (refreshUI) refreshUI();
-            }
+        item.querySelector('.remove-extra-btn').onclick = async () => {
+            await removeFromExtras(extra.id);
+            if (onChange) onChange();
+            if (refreshUI) refreshUI();
         };
         list.appendChild(item);
     });
-    container.querySelector('.new-extra-btn').onclick = () => openExtraForm(null);
-}
-
-/** Abre el formulario de ejercicio para crear o editar un agregado. */
-function openExtraForm(extra) {
-    import('./exercise-logic-exercise.js').then(m => m.openExtraExerciseForm(extra));
+    container.querySelector('.add-extra-btn').onclick = () => openExercisePicker({
+        title: '⭐ Añadir a ejercicios agregados',
+        hint: 'Elige un ejercicio de tu lista. Conserva su historial de progreso.',
+        isDisabled: (e) => isInExtras(e.id) ? 'Ya está' : '',
+        onPick: async (entry) => {
+            await addToExtras(entry);
+            if (onChange) onChange();
+            if (refreshUI) refreshUI();
+        }
+    });
 }

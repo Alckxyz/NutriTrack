@@ -194,6 +194,8 @@ export async function loadUserData(user, refreshUI) {
             state.exercisePlans = data.exercisePlans || [{ id: 'ep1', name: 'Plan Principal' }];
             // Ejercicios agregados: no pertenecen a ninguna rutina (ver extra-exercises.js)
             state.extraExercises = Array.isArray(data.extraExercises) ? data.extraExercises : [];
+            // Catálogo de ejercicios ("Mis Ejercicios"): ver exercise-library.js
+            state.exerciseLibrary = Array.isArray(data.exerciseLibrary) ? data.exerciseLibrary : [];
             state.currentExercisePlanId = data.currentExercisePlanId || 'ep1';
             updateMergedFoodList();
             if (refreshUI) refreshUI();
