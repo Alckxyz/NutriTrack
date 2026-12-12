@@ -110,7 +110,10 @@ export function renderRoutines() {
             </div>
         </div>
         <div class="exercise-items">${(routine.exercises || []).map(ex => getExerciseItemHTML(ex, routine, state)).join('')}</div>
-        <div class="meal-footer"><button class="add-btn add-ex-trigger">${t('add_exercise')}</button></div>`;
+        <div class="meal-footer" style="display: flex; gap: 8px;">
+            <button class="add-btn add-ex-trigger" style="flex: 1;">${t('add_exercise')}</button>
+            <button class="add-btn add-extra-trigger" style="flex: 1;" title="Añadir uno de tus ejercicios agregados">⭐ Agregado</button>
+        </div>`;
 
         attachRoutineEvents(card, routine);
         list.appendChild(card);
@@ -188,6 +191,9 @@ function attachRoutineEvents(card, routine) {
     };
 
     card.querySelector('.add-ex-trigger').onclick = () => Logic.addExercise(routine.id);
+    // Ejercicios agregados: se eligen de tu lista y se añaden al final de esta rutina
+    card.querySelector('.add-extra-trigger').onclick = () =>
+        import('./extra-exercises.js').then(m => m.openExtraPicker(routine.id, () => renderRoutines()));
     const workoutBtn = card.querySelector('.start-workout-trigger');
     
     if (state.activeWorkout && state.activeWorkout.routineId === routine.id) {
@@ -293,6 +299,18 @@ function attachExerciseEvents(card, routine) {
 
 
         item.querySelector('.edit-ex').onclick = () => Logic.editExercise(routine.id, exId);
+
+        // Ejercicio agregado: quitarlo de la rutina o mantenerlo para el próximo entreno
+        const removeExtraBtn = item.querySelector('.remove-extra');
+        if (removeExtraBtn) removeExtraBtn.onclick = (e) => {
+            e.stopPropagation();
+            import('./extra-exercises.js').then(m => m.detachExtra(routine.id, exId, () => renderRoutines()));
+        };
+        const keepExtraBtn = item.querySelector('.keep-extra');
+        if (keepExtraBtn) keepExtraBtn.onclick = (e) => {
+            e.stopPropagation();
+            import('./extra-exercises.js').then(m => m.keepExtra(routine.id, exId, () => renderRoutines()));
+        };
 
         item.querySelector('.view-prog').onclick = () => import('./progression-logic.js').then(m => m.showProgression(ex.exerciseGroupId || ex.id));
         

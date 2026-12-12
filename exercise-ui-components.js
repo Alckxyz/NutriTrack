@@ -124,12 +124,22 @@ export function getExerciseItemHTML(ex, routine, state) {
         </button>
     ` : '';
 
+    // Ejercicio agregado (no es de la rutina): etiqueta y botones para quitarlo o repetirlo
+    const isExtraLast = ex.isExtra && ex.extraState === 'last';
+    const extraTagHtml = ex.isExtra
+        ? `<span class="extra-tag" title="Ejercicio agregado: no es parte de la rutina">⭐ Agregado</span>` : '';
+    const extraNoteHtml = isExtraLast
+        ? `<div class="extra-last-note">Hecho la última vez · se quita al iniciar el entreno</div>` : '';
+    const extraBtns = !ex.isExtra ? '' : `
+        ${isExtraLast ? `<button class="add-mini-btn keep-extra" style="padding:4px 8px; font-size:0.7rem;" title="Hacerlo también en el próximo entreno">↺ Repetir</button>` : ''}
+        <button class="delete-btn remove-extra" style="padding:4px 8px; font-size:0.7rem;" title="Quitar de la rutina">✕</button>`;
+
     return `
-    <div class="exercise-item ${isCompleted ? 'completed' : ''} ${isTime ? 'time-based' : ''}" data-id="${ex.id}">
+    <div class="exercise-item ${isCompleted ? 'completed' : ''} ${isTime ? 'time-based' : ''} ${isExtraLast ? 'extra-last' : ''}" data-id="${ex.id}">
         <div class="exercise-content-row">
             <div class="exercise-info">
                 <div style="display:flex; justify-content:space-between; align-items:start;">
-                    <h4 style="display:inline-block; margin:0;">${escapeHtml(ex.name)}</h4>
+                    <h4 style="display:inline-block; margin:0;">${escapeHtml(ex.name)} ${extraTagHtml}</h4>
                     <div style="font-size:0.6rem; color:var(--text-light);">${trendHtml}</div>
                 </div>
                 <div class="exercise-config">
@@ -137,6 +147,7 @@ export function getExerciseItemHTML(ex, routine, state) {
                     <span><strong>${ex.reps}</strong> ${isTime ? 'seg' : t('reps')}</span>
                     ${!isBodyweight ? `<span><strong>${ex.weight}</strong> ${unitLabel} ${weightTagHtml}${weightPerPlateInfo}</span>` : `<span>${weightTagHtml}</span>`}
                 </div>
+                ${extraNoteHtml}
                 ${isUnilateral ? `<div style="font-size:0.65rem; color:var(--secondary); margin-top:2px;">🔄 ${t('time_mode_unilateral')}</div>` : ''}
                 ${lastTopSetHtml}
                 <div class="exercise-config" style="margin-top:4px; font-size:0.7rem; opacity:0.8;">
@@ -149,6 +160,7 @@ export function getExerciseItemHTML(ex, routine, state) {
                 ${Array.from({length: ex.sets}).map((_, i) => `<div class="series-dot ${ex.doneSeries?.includes(i) ? 'done' : ''}" data-index="${i}">${isTime ? '⏱️' : i+1}</div>`).join('')}
             </div>
             <div class="exercise-actions-group">
+                ${extraBtns}
                 ${suggestionBtn}
                 <button class="edit-btn-mini edit-ex" style="padding:4px 8px; font-size:0.7rem;" title="${t('edit_btn')}">✏️</button>
 

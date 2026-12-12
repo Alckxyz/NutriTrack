@@ -43,6 +43,7 @@ export const routineModals = `
         <div class="modal-content" style="max-width: 450px;">
             <span class="close-btn">&times;</span>
             <h2 data-t="manage_exercises_title">Mis Ejercicios</h2>
+            <div id="manage-extra-exercises" style="margin: 0.75rem 0; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border);"></div>
             <p data-t="manage_exercises_hint" style="font-size: 0.8rem; color: var(--text-light); margin: 0.5rem 0;">Al borrar un ejercicio se quita de todas tus rutinas y se elimina todo su historial de progresión. No se puede deshacer.</p>
             <div style="display: flex; gap: 8px; margin-bottom: 0.5rem;">
                 <input type="text" id="manage-exercises-search" data-t-placeholder="search_exercise_placeholder" placeholder="Buscar ejercicio..." style="flex: 1; min-width: 0;">

@@ -166,8 +166,33 @@ export function addExercise(routineId) {
     dom.exEditId.value = '';
     const titleEl = document.getElementById('ex-modal-title');
     if (titleEl) titleEl.textContent = t('add_exercise');
+    modal.style.zIndex = '';
     modal.style.display = 'block';
     setTimeout(() => dom.exName.focus(), 10);
+}
+
+/** Valor especial del campo de rutina: el formulario está creando/editando un ejercicio agregado. */
+export const EXTRA_FORM_ID = '__extra__';
+
+/** Formulario de ejercicio para crear (extra = null) o editar un ejercicio agregado. */
+export function openExtraExerciseForm(extra) {
+    addExercise(EXTRA_FORM_ID);
+    const modal = dom.exerciseModal;
+    if (!modal || modal.style.display !== 'block') return;
+    // Por encima de la ventana "Mis Ejercicios"
+    modal.style.zIndex = '2000';
+    const titleEl = document.getElementById('ex-modal-title');
+    if (extra) {
+        // Editando: no se carga la configuración de otro ejercicio por el nombre
+        dom.exName.oninput = null;
+        dom.exName.onchange = null;
+        fillFormWithExercise(extra);
+        dom.exName.value = extra.name || '';
+        dom.exEditId.value = extra.id;
+        if (titleEl) titleEl.textContent = '⭐ Editar ejercicio agregado';
+    } else if (titleEl) {
+        titleEl.textContent = '⭐ Nuevo ejercicio agregado';
+    }
 }
 
 export function editExercise(routineId, exerciseId) {
@@ -241,6 +266,7 @@ export function editExercise(routineId, exerciseId) {
 
     dom.exRoutineId.value = routineId;
     dom.exEditId.value = exerciseId;
+    dom.exerciseModal.style.zIndex = '';
     const titleEl = document.getElementById('ex-modal-title');
     if (titleEl) titleEl.textContent = t('edit_btn');
     dom.exerciseModal.style.display = 'block';
@@ -281,6 +307,20 @@ export async function handleExerciseSubmit(e, refreshUI) {
     };
 
     if (dom.exerciseModal) dom.exerciseModal.style.display = 'none';
+
+    // Ejercicio agregado (no pertenece a ninguna rutina): se guarda en su lista
+    if (routineId === EXTRA_FORM_ID) {
+        if (dom.exerciseModal) dom.exerciseModal.style.zIndex = '';
+        const { saveExtraFromForm } = await import('./extra-exercises.js');
+        await saveExtraFromForm(editId, data);
+        const manageModal = document.getElementById('manage-exercises-modal');
+        if (manageModal && manageModal.style.display === 'block') {
+            import('./exercise-logic-manage.js').then(m => m.renderManageExercisesList(refreshUI));
+        }
+        if (dom.exerciseForm) dom.exerciseForm.reset();
+        if (refreshUI) refreshUI();
+        return;
+    }
 
     // Find existing group for synchronization
     const allExercises = state.routines.flatMap(r => r.exercises || []);
@@ -348,6 +388,11 @@ export async function updateExercise(routineId, exerciseId, data) {
         // 2. Separate progress tracking from configuration
         // We do NOT want to propagate 'doneSeries' to other routines
         const { doneSeries, ...configData } = data;
+
+        // Ejercicio agregado: su lista también guarda la configuración nueva
+        if (ex.isExtra && Object.keys(configData).length > 0) {
+            import('./extra-exercises.js').then(m => m.syncExtraLibrary(groupId, configData)).catch(() => {});
+        }
 
         // If there are configuration changes (weight, reps, sets, etc.), sync them to the group
         if (Object.keys(configData).length > 0) {

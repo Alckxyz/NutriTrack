@@ -5,6 +5,7 @@ import * as Utils from './utils.js';
 import { saveWorkout } from './workout-db.js';
 import { openFinishWorkoutModal, setupSetEditorUI } from './workout-ui-session.js';
 import { buildWorkoutSummary, celebrateWorkout } from './workout-celebration.js';
+import { dropLastSessionExtras, markExtrasDone, sessionExerciseFrom } from './extra-exercises.js';
 
 export function initWorkoutLogic(refreshUI) {
     const cancelBtn = document.getElementById('cancel-workout-btn');
@@ -74,12 +75,15 @@ export async function finishWorkout(refreshUI) {
         return;
     }
     isFinishing = true;
+    const finishedRoutineId = state.activeWorkout.routineId;
     try {
         // Resumen para el festejo: antes de guardar, para comparar con la sesión anterior y no con esta
         let summary = null;
         try { summary = buildWorkoutSummary(); } catch (e) { console.warn('No se pudo preparar el resumen', e); }
         const success = await saveWorkout(); // muestra "Entrenamiento guardado" o el error
         if (success) {
+            // Los ejercicios agregados de esta rutina se quedan a la vista como "de la última vez"
+            markExtrasDone(finishedRoutineId);
             state.activeWorkout = null;
             persistActiveWorkout();
             // Si había un descanso o un ejercicio por tiempo en marcha, se para
@@ -98,6 +102,8 @@ export async function finishWorkout(refreshUI) {
 export function startWorkout(routineId, refreshUI) {
     const routine = state.routines.find(r => r.id === routineId);
     if (!routine) return;
+    // Los ejercicios agregados que se hicieron la última vez en esta rutina se quitan al iniciar
+    const routineExercises = dropLastSessionExtras(routine);
 
     state.activeWorkout = {
         routineId: routine.id,
@@ -105,27 +111,7 @@ export function startWorkout(routineId, refreshUI) {
         startedAt: FB.Timestamp.now(),
         currentExerciseIndex: 0,
         currentSetIndex: 0,
-        exercises: (routine.exercises || []).map(ex => ({
-            exerciseId: ex.id,
-            exerciseName: ex.name,
-            exerciseGroupId: ex.exerciseGroupId || ex.id,
-            createdAt: FB.Timestamp.now(),
-            type: ex.loadMode === 'bodyweight' ? 'bodyweight' : 'weighted',
-            partialRepsEnabled: ex.partialRepsEnabled || false,
-            loadMode: ex.loadMode || 'external_total',
-            loadMultiplier: ex.loadMultiplier || 1,
-            weightUnit: ex.weightUnit || 'kg',
-            weightPerPlate: ex.weightPerPlate || null,
-            trackingMode: ex.trackingMode || 'reps',
-            bodyweightKg: state.weightEntries[0]?.weightKg || 70,
-            sets: [],
-            notes: '',
-            targetSets: ex.sets,
-            targetReps: ex.reps,
-            targetWeight: ex.weight,
-            restBetweenSets: ex.restBetweenSets,
-            restBetweenExercises: ex.restBetweenExercises
-        }))
+        exercises: routineExercises.map(ex => sessionExerciseFrom(ex))
     };
 
     // Al empezar, la rutina se despliega para ver los ejercicios que toca hacer

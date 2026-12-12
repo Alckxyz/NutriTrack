@@ -171,6 +171,11 @@ export function openManageExercisesModal(refreshUI) {
 export function renderManageExercisesList(refreshUI) {
     const list = document.getElementById('manage-exercises-list');
     if (!list) return;
+    // Sección de ejercicios agregados (arriba de la lista)
+    const extrasBox = document.getElementById('manage-extra-exercises');
+    if (extrasBox) {
+        import('./extra-exercises.js').then(m => m.renderExtrasSection(extrasBox, refreshUI, () => renderManageExercisesList(refreshUI)));
+    }
     const filter = (document.getElementById('manage-exercises-search')?.value || '').trim().toLowerCase();
 
     const sortMode = document.getElementById('manage-exercises-sort')?.value || getSortMode();
@@ -210,10 +215,12 @@ export function renderManageExercisesList(refreshUI) {
 
         const item = document.createElement('div');
         item.className = 'library-item';
+        const extraTag = (state.extraExercises || []).some(e => e.id === g.gid)
+            ? `<span style="font-size: 0.65rem; color: #ffd54f;" title="Ejercicio agregado">⭐</span>` : '';
         item.innerHTML = `
             <div class="library-item-info" style="flex: 1; min-width: 0;">
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                    <strong>${Utils.escapeHtml(g.name || 'Ejercicio')}</strong>
+                    <strong>${Utils.escapeHtml(g.name || 'Ejercicio')}</strong>${extraTag}
                     ${badge}
                 </div>
                 <small style="color:var(--text-light);">${where}</small><br>
@@ -272,6 +279,9 @@ export async function deleteExerciseCompletely(group) {
         });
 
         await Promise.all(ops);
+
+        // Si era un ejercicio agregado, también sale de esa lista
+        await import('./extra-exercises.js').then(m => m.forgetExtra(group.gid)).catch(() => {});
 
         // Rutinas de planes borrados que se quedan vacías: se borran también
         const touched = new Set(group.instances.map(i => i.routineId));

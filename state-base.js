@@ -24,6 +24,7 @@ export function createDefaultUserData() {
         weightEntries: [],
         routines: [],
         exercisePlans: [{ id: 'ep1', name: 'Plan Principal' }],
+        extraExercises: [], // Ejercicios agregados (se añaden a la rutina que quieras)
         currentExercisePlanId: 'ep1',
         workoutLogs: [],
         activeWorkout: null, // Sesión de entrenamiento en curso (se guarda en Firebase)
