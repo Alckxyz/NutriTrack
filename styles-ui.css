@@ -476,3 +476,5 @@ button {
     align-self: center;
     cursor: help;
 }
+/* En el ordenador se ve la de la columna; la de la línea del descanso es para el celular */
+.suggestion-chip.chip-mobile { display: none; }

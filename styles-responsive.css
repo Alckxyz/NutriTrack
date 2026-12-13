@@ -343,19 +343,28 @@
     }
 }
 
-/* Celular: la sugerencia va arriba a la derecha, junto al nombre del ejercicio */
+/* Celular: la sugerencia va en la línea del descanso, a la derecha; así el nombre
+   y el peso no se parten en dos líneas */
 @media (max-width: 600px) {
-    .exercise-content-row {
-        grid-template-areas:
-            "info chip handle"
-            "tracker tracker tracker" !important;
-        grid-template-columns: 1fr auto auto !important;
-    }
-    .suggestion-chip {
-        grid-area: chip;
-        align-self: start;
-        justify-self: end;
+    .suggestion-chip.chip-desktop { display: none; }
+    .suggestion-chip.chip-mobile {
+        display: inline-block;
+        margin-left: auto;
         font-size: 0.68rem;
         padding: 2px 8px;
+        opacity: 1;
+    }
+    /* Ejercicio agregado (tiene más botones): los botones van en su propia fila para no
+       pisar los círculos de las series */
+    .exercise-item.has-extra-actions .exercise-content-row {
+        grid-template-areas:
+            "info handle"
+            "tracker tracker"
+            "actions actions" !important;
+    }
+    .exercise-item.has-extra-actions .exercise-actions-group {
+        grid-area: actions;
+        border-top: none;
+        padding-top: 0;
     }
 }

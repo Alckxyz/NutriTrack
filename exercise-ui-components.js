@@ -42,28 +42,31 @@ export function getExerciseItemHTML(ex, routine, state) {
     const weightTagHtml = `<small class="weight-type-tag">${t(loadModeKey)}</small>`;
     // Sugerencia directa para hoy (sin ventana ni felicitaciones); la razón sale al mantener el dedo/cursor
     let suggestionChip = '';
+    let suggestionChipMobile = '';
     if (suggestion) {
         let text;
-        if (suggestion.weight === null) text = isTime ? `Hoy ${suggestion.reps} s` : `Hoy × ${suggestion.reps} reps`;
+        if (suggestion.weight === null) text = isTime ? `${suggestion.reps} s` : `${suggestion.reps} reps`;
         else {
             const w = isPlates ? `${formatNumber(suggestion.weight)} ${suggestion.weight === 1 ? 'placa' : 'placas'}` : `${formatNumber(suggestion.weight)} kg`;
-            text = `Hoy ${w} × ${suggestion.reps}${isTime ? ' s' : ''}`;
+            text = `${w} × ${suggestion.reps}${isTime ? ' s' : ''}`;
         }
-        suggestionChip = `<span class="suggestion-chip" title="${escapeHtml(suggestion.reason)}">${escapeHtml(text)}</span>`;
+        // Dos copias: en el ordenador va en su columna; en el celular, en la línea del descanso
+        const chip = (where) => `<span class="suggestion-chip ${where}" title="${escapeHtml(suggestion.reason)}">💡 ${escapeHtml(text)}</span>`;
+        suggestionChip = chip('chip-desktop');
+        suggestionChipMobile = chip('chip-mobile');
     }
 
     // Ejercicio agregado (no es de la rutina): etiqueta y botones para quitarlo o repetirlo
     const isExtraLast = ex.isExtra && ex.extraState === 'last';
     const extraTagHtml = ex.isExtra
         ? `<span class="extra-tag" title="Ejercicio agregado: no es parte de la rutina">⭐ Agregado</span>` : '';
-    const extraNoteHtml = isExtraLast
-        ? `<div class="extra-last-note">Hecho la última vez · se quita al iniciar el entreno</div>` : '';
+
     const extraBtns = !ex.isExtra ? '' : `
-        ${isExtraLast ? `<button class="add-mini-btn keep-extra" style="padding:4px 8px; font-size:0.7rem;" title="Hacerlo también en el próximo entreno">↺ Repetir</button>` : ''}
+        ${isExtraLast ? `<button class="add-mini-btn keep-extra" style="padding:4px 8px; font-size:0.7rem;" title="Mantenerlo en esta rutina para el próximo entreno (si no, se quita al iniciar)">↺</button>` : ''}
         <button class="delete-btn remove-extra" style="padding:4px 8px; font-size:0.7rem;" title="Quitar de la rutina">✕</button>`;
 
     return `
-    <div class="exercise-item ${isCompleted ? 'completed' : ''} ${isTime ? 'time-based' : ''} ${isExtraLast ? 'extra-last' : ''}" data-id="${ex.id}">
+    <div class="exercise-item ${isCompleted ? 'completed' : ''} ${isTime ? 'time-based' : ''} ${isExtraLast ? 'extra-last' : ''} ${ex.isExtra ? 'has-extra-actions' : ''}" data-id="${ex.id}">
         <div class="exercise-content-row">
             <div class="exercise-info">
                 <div style="display:flex; justify-content:space-between; align-items:start;">
@@ -75,12 +78,12 @@ export function getExerciseItemHTML(ex, routine, state) {
                     <span><strong>${ex.reps}</strong> ${isTime ? 'seg' : t('reps')}</span>
                     ${!isBodyweight ? `<span><strong>${ex.weight}</strong> ${unitLabel} ${weightTagHtml}${weightPerPlateInfo}</span>` : `<span>${weightTagHtml}</span>`}
                 </div>
-                ${extraNoteHtml}
                 ${isUnilateral ? `<div style="font-size:0.65rem; color:var(--secondary); margin-top:2px;">🔄 ${t('time_mode_unilateral')}</div>` : ''}
                 ${lastTopSetHtml}
-                <div class="exercise-config" style="margin-top:4px; font-size:0.7rem; opacity:0.8;">
-                    <span>⏲️ <strong>${(ex.restBetweenSets / 60).toFixed(1).replace(/\.0$/, '')}</strong>min (set)</span>
-                    <span>⏲️ <strong>${(ex.restBetweenExercises / 60).toFixed(1).replace(/\.0$/, '')}</strong>min (ex)</span>
+                <div class="exercise-config" style="margin-top:4px; font-size:0.7rem; align-items:center;">
+                    <span style="opacity:0.8;">⏲️ <strong>${(ex.restBetweenSets / 60).toFixed(1).replace(/\.0$/, '')}</strong>min (set)</span>
+                    <span style="opacity:0.8;">⏲️ <strong>${(ex.restBetweenExercises / 60).toFixed(1).replace(/\.0$/, '')}</strong>min (ex)</span>
+                    ${suggestionChipMobile}
                 </div>
                 ${ex.isVariantChange ? `<div style="font-size:0.6rem; color:var(--secondary); font-weight:bold; margin-top:4px;">✨ ${t('variant_change_msg')}</div>` : ''}
             </div>
