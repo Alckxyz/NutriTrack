@@ -423,6 +423,9 @@ export async function updateExercise(routineId, exerciseId, data) {
             import('./exercise-library.js').then(m => m.syncLibraryConfig(ex, configData)).catch(() => {});
         }
 
+        // Copias del mismo ejercicio que cambian (para pasar los cambios al entreno en curso)
+        const changedIds = new Set([exerciseId]);
+
         // If there are configuration changes (weight, reps, sets, etc.), sync them to the group
         if (Object.keys(configData).length > 0) {
             state.routines.forEach(r => {
@@ -436,9 +439,13 @@ export async function updateExercise(routineId, exerciseId, data) {
                     if (e.exerciseGroupId === groupId && e.id !== exerciseId && sameExercise) {
                         const docRef = FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', e.id);
                         updates.push(FB.updateDoc(docRef, configData));
+                        changedIds.add(e.id);
                     }
                 });
             });
+            // Entreno en curso: descansos, series, etc. valen ya desde la siguiente serie
+            const lib = await import('./exercise-library.js');
+            lib.applyConfigToActiveWorkout(changedIds, configData);
         }
 
         await Promise.all(updates);

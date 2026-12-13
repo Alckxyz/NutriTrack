@@ -203,16 +203,55 @@ export async function ensureStored(id) {
     await storeEntry(id, {});
 }
 
+/**
+ * Entreno en curso: el ejercicio de la sesión guarda su propia copia de los descansos,
+ * las series, etc. (se copian al iniciar). Si se cambian a mitad del entreno, se pasan
+ * también a la sesión para que valgan ya en la siguiente serie y no solo en el próximo entreno.
+ * No se tocan peso ni reps objetivo: esos los ajusta la progresión al guardar cada serie.
+ * @param {Set<string>} exerciseIds ids de las copias de rutina que cambiaron
+ */
+export function applyConfigToActiveWorkout(exerciseIds, config) {
+    const w = state.activeWorkout;
+    if (!w || !Array.isArray(w.exercises)) return;
+    const map = {
+        restBetweenSets: 'restBetweenSets',
+        restBetweenExercises: 'restBetweenExercises',
+        sets: 'targetSets',
+        name: 'exerciseName',
+        partialRepsEnabled: 'partialRepsEnabled',
+        loadMode: 'loadMode',
+        loadMultiplier: 'loadMultiplier',
+        weightUnit: 'weightUnit',
+        weightPerPlate: 'weightPerPlate',
+        trackingMode: 'trackingMode'
+    };
+    let changed = false;
+    w.exercises.forEach(sessionEx => {
+        if (!exerciseIds.has(sessionEx.exerciseId)) return;
+        Object.entries(map).forEach(([from, to]) => {
+            if (config[from] !== undefined && sessionEx[to] !== config[from]) {
+                sessionEx[to] = config[from];
+                changed = true;
+            }
+        });
+        if (config.loadMode !== undefined) sessionEx.type = config.loadMode === 'bodyweight' ? 'bodyweight' : 'weighted';
+    });
+    if (changed) persistActiveWorkout();
+}
+
 /** Pone la configuración en todas las copias del ejercicio que hay en las rutinas. */
 async function syncRoutineCopies(entry, config) {
     if (!state.user) return;
     const ops = [];
+    const ids = new Set();
     state.routines.forEach(r => (r.exercises || []).forEach(ex => {
         if (instanceOfEntry(ex, entry)) {
+            ids.add(ex.id);
             ops.push(FB.updateDoc(FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', ex.id),
                 { ...config, libraryId: entry.id, updatedAt: FB.serverTimestamp() }));
         }
     }));
+    applyConfigToActiveWorkout(ids, config);
     await Promise.all(ops).catch(err => console.warn('No se pudieron actualizar las rutinas', err));
 }
 
