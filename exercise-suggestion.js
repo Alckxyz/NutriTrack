@@ -88,8 +88,14 @@ export function calculateExerciseSuggestion(ex, state) {
         const w = last.weight;
         const below = successes.filter(s => s < w);
         if (below.length) {
-            // Ya sabes que el peso de abajo te sale: vuelve a él
-            return { weight: Math.max(...below), reps: maxReps, reason: `${fmt(w)} aún no sale: vuelve al peso que dominas.` };
+            // Ya dominas un peso más bajo: prueba uno intermedio entre ese y el que no salió.
+            // Solo si no hay hueco para un intermedio (están muy cerca) se vuelve al dominado.
+            const mastered = Math.max(...below);
+            const middle = roundTo((mastered + w) / 2, round);
+            if (middle - mastered >= minGap && middle < w) {
+                return { weight: middle, reps: minReps, reason: `${fmt(w)} aún no sale y ${fmt(mastered)} te salió bien: prueba un peso intermedio.` };
+            }
+            return { weight: mastered, reps: maxReps, reason: `${fmt(w)} aún no sale: vuelve al peso que dominas.` };
         }
         return { weight: Math.max(0, roundTo(w - step, round)), reps: minReps, reason: 'La mayoría de series quedó bajo el mínimo.' };
     }
