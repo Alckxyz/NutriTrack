@@ -342,3 +342,20 @@
         margin-bottom: 0 !important;
     }
 }
+
+/* Celular: la sugerencia va arriba a la derecha, junto al nombre del ejercicio */
+@media (max-width: 600px) {
+    .exercise-content-row {
+        grid-template-areas:
+            "info chip handle"
+            "tracker tracker tracker" !important;
+        grid-template-columns: 1fr auto auto !important;
+    }
+    .suggestion-chip {
+        grid-area: chip;
+        align-self: start;
+        justify-self: end;
+        font-size: 0.68rem;
+        padding: 2px 8px;
+    }
+}
