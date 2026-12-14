@@ -62,7 +62,6 @@ export function getExerciseItemHTML(ex, routine, state) {
         ? `<span class="extra-tag" title="Ejercicio agregado: no es parte de la rutina">⭐ Agregado</span>` : '';
 
     const extraBtns = !ex.isExtra ? '' : `
-        ${isExtraLast ? `<button class="add-mini-btn keep-extra" style="padding:4px 8px; font-size:0.7rem;" title="Mantenerlo en esta rutina para el próximo entreno (si no, se quita al iniciar)">↺</button>` : ''}
         <button class="delete-btn remove-extra" style="padding:4px 8px; font-size:0.7rem;" title="Quitar de la rutina">✕</button>`;
 
     return `

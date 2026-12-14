@@ -87,6 +87,16 @@ export async function attachExtra(routineId, extra, refreshUI) {
     try {
         const added = await addExistingToRoutine(routineId, extra, { isExtra: true, extraState: 'current' });
         if (!added) return;
+        // Si ese ejercicio seguía a la vista en otra rutina (hecho la última vez), se quita de allí
+        state.routines.forEach(r => {
+            if (r.id === routineId) return;
+            (r.exercises || []).forEach(ex => {
+                if (ex.isExtra && ex.extraState === 'last' && entryIdOfInstance(ex) === extra.id) {
+                    FB.deleteDoc(FB.doc(FB.db, 'users', state.user.uid, 'routines', r.id, 'exercises', ex.id))
+                        .catch(err => console.warn('No se pudo quitar el agregado anterior', err));
+                }
+            });
+        });
         // Entreno en curso en esta rutina: el ejercicio entra en la sesión al final
         if (state.activeWorkout && state.activeWorkout.routineId === routineId) {
             state.activeWorkout.exercises.push(sessionExerciseFrom(added));
@@ -132,6 +142,21 @@ export async function keepExtra(routineId, exerciseId, refreshUI) {
         Utils.showToast('↺ Se queda para el próximo entreno');
         if (refreshUI) refreshUI();
     } catch (e) { console.error('No se pudo mantener el ejercicio agregado', e); }
+}
+
+/**
+ * Cuando una rutina pasa a ser la "Próxima" (círculo verde), los agregados que se
+ * hicieron la última vez en ella se quitan, igual que al iniciarla.
+ */
+const droppingFor = new Set();
+export function dropLastExtrasOfNextRoutine(routines) {
+    const next = (routines || []).find(r => r.id === state.selectedRoutineId);
+    if (!next || droppingFor.has(next.id)) return;
+    if (state.activeWorkout && state.activeWorkout.routineId === next.id) return;
+    if (!(next.exercises || []).some(ex => ex.isExtra && ex.extraState === 'last')) return;
+    droppingFor.add(next.id);
+    dropLastSessionExtras(next);
+    setTimeout(() => droppingFor.delete(next.id), 3000);
 }
 
 /**

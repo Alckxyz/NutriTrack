@@ -71,6 +71,8 @@ export function renderRoutines() {
         routinesOfPlan = [...routinesOfPlan].sort((a, b) => (pos.get(a.id) ?? 999) - (pos.get(b.id) ?? 999));
     }
     setupRoutinesReorder(routinesOfPlan);
+    // Ejercicios agregados "de la última vez" en la rutina Próxima: se quitan ya
+    import('./extra-exercises.js').then(m => m.dropLastExtrasOfNextRoutine(routinesOfPlan)).catch(() => {});
     list.classList.toggle('reordering', routinesReorderMode);
 
     updateRoutineSelector(routineSelect, routinesOfPlan, renderRoutines);
