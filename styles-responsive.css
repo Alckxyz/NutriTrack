@@ -354,17 +354,4 @@
         padding: 2px 8px;
         opacity: 1;
     }
-    /* Ejercicio agregado (tiene más botones): los botones van en su propia fila para no
-       pisar los círculos de las series */
-    .exercise-item.has-extra-actions .exercise-content-row {
-        grid-template-areas:
-            "info handle"
-            "tracker tracker"
-            "actions actions" !important;
-    }
-    .exercise-item.has-extra-actions .exercise-actions-group {
-        grid-area: actions;
-        border-top: none;
-        padding-top: 0;
-    }
 }
