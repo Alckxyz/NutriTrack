@@ -16,6 +16,7 @@ import * as ExerciseUI from './exercise-ui.js';
 import { initTimerUI, restoreRestTimer } from './exercise-timer.js';
 import { initAppResume } from './app-resume.js';
 import { initOfflineStatus } from './offline-status.js';
+import { hideSecurityScreen } from './security-ui.js';
 
 // --- DOM Injection ---
 if (dom.modalsOutlet) {
@@ -180,7 +181,7 @@ function setupGlobalUI() {
 }
 
 // Initial Run
-AuthLogic.initAuth(refreshUI);
+const showingLastState = AuthLogic.initAuth(refreshUI);
 initBackButton();
 initOfflineStatus();
 
@@ -202,5 +203,7 @@ refreshUI();
 // Si Android cerró la app mientras estabas fuera: volver a la pestaña y al descanso de antes
 initAppResume();
 restoreRestTimer();
+// Ya está pintado lo último que había: fuera la pantalla de carga
+if (showingLastState) hideSecurityScreen();
 Nutrients.updateNutrientSuggestions();
 initSharedFoodSync(refreshUI);

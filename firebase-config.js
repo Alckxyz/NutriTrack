@@ -35,23 +35,21 @@ const db = isNative
 const auth = isNative
     ? initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
     : getAuth(app);
-if (isNative) limitAuthWait();
+if (isNative) skipAuthWait();
 
 const provider = new GoogleAuthProvider();
 
 /**
- * Al abrir, Firebase comprueba la sesión por internet. Con señal pero sin datos
- * reales tardaría hasta un minuto; aquí se corta antes y se sigue con la sesión guardada.
+ * Al abrir, Firebase no da la sesión hasta comprobarla por internet. Aquí esa primera
+ * consulta se corta y se usa ya la sesión guardada. No se pierde seguridad: el servidor
+ * la comprueba igualmente al pedir o enviar cualquier dato.
  */
-function limitAuthWait() {
+function skipAuthWait() {
     const realFetch = window.fetch;
-    window.fetch = (input, init = {}) => {
-        const url = String(input?.url || input);
-        if (init.signal || !/(identitytoolkit|securetoken)\.googleapis\.com/.test(url)) return realFetch.call(window, input, init);
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 6000);
-        return realFetch.call(window, input, { ...init, signal: controller.signal }).finally(() => clearTimeout(timer));
-    };
+    window.fetch = (input, init) =>
+        /(identitytoolkit|securetoken)\.googleapis\.com/.test(String(input?.url || input))
+            ? Promise.reject(new TypeError('Se comprueba después de abrir'))
+            : realFetch.call(window, input, init);
     auth.authStateReady().finally(() => { window.fetch = realFetch; });
 }
 

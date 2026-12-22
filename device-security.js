@@ -112,6 +112,9 @@ export function getDeviceName() {
 const devicesCol = (uid) => FB.collection(FB.db, 'users', uid, 'devices');
 const deviceRef = (uid, deviceId) => FB.doc(FB.db, 'users', uid, 'devices', deviceId);
 
+/** ¿Se marcó aquí como de confianza? (sin comprobarlo en el servidor) */
+export const isMarkedTrusted = (uid) => safeLocal.get(trustedKey(uid)) === '1';
+
 /** ¿Este navegador sigue siendo de confianza? (marcado aquí y presente en la lista) */
 export async function isThisDeviceTrusted(uid) {
     if (safeLocal.get(trustedKey(uid)) !== '1') return false;

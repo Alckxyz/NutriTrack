@@ -18,11 +18,19 @@
           }
         }
     </script>
+    <!-- App Android: si hay una copia de la última pantalla (last-state.js) no se muestra "Cargando".
+         Va aquí, antes del contenido, para que no llegue a verse ni un instante -->
+    <style>.has-last-state #initial-loading { display: none; }</style>
+    <script>
+        try {
+            if (localStorage.getItem('nutritrack_last_state')) document.documentElement.classList.add('has-last-state');
+        } catch (e) { /* nada */ }
+    </script>
 </head>
 <body>
     <!-- Pantalla de carga: tapa la app hasta comprobar la sesión y el dispositivo -->
     <div id="security-overlay" class="security-overlay">
-        <div class="security-loading">
+        <div class="security-loading" id="initial-loading">
             <div class="security-spinner"></div>
             <p>Cargando sesión…</p>
         </div>

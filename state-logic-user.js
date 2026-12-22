@@ -17,6 +17,9 @@ let savedDays = {};
 // ¿Se tocó el entrenamiento en curso desde que se abrió la app?
 let workoutTouched = false;
 
+/** ¿Ya llegaron los datos del usuario desde Firestore? */
+export const isUserDataReady = () => savedFields !== null;
+
 function rememberSaved(data) {
     const { dailyPlans, ...fields } = data || {};
     const toJson = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [k, JSON.stringify(v)]));
@@ -177,10 +180,14 @@ export async function persistActiveWorkout() {
     }
 }
 
-export async function loadUserData(user, refreshUI) {
+/**
+ * @param {object} options keepScreen: ya se está mostrando la última copia de este usuario
+ *   (last-state.js); se deja en pantalla hasta que lleguen los datos. onReady: han llegado.
+ */
+export async function loadUserData(user, refreshUI, { keepScreen = false, onReady } = {}) {
     stopUserListeners();
     // Limpia los datos de la cuenta anterior (o de la sesión cerrada)
-    Object.assign(state, createDefaultUserData());
+    if (!keepScreen) Object.assign(state, createDefaultUserData());
     state.user = user;
     _rawFoods.personal = [];
     savedFields = null;
@@ -209,13 +216,19 @@ export async function loadUserData(user, refreshUI) {
         if (isFirstUserSnapshot) {
             isFirstUserSnapshot = false;
             if (data && data.activeWorkout && data.activeWorkout.exercises) {
+                const alreadyShown = keepScreen && state.activeWorkout;
                 state.activeWorkout = data.activeWorkout;
-                state.expandedRoutines.add(data.activeWorkout.routineId); // mostrar sus series
-                showToast("🏋️ Se recuperó tu entrenamiento en curso");
+                if (!alreadyShown) {
+                    state.expandedRoutines.add(data.activeWorkout.routineId); // mostrar sus series
+                    showToast("🏋️ Se recuperó tu entrenamiento en curso");
+                }
+            } else {
+                state.activeWorkout = null;
             }
             // App Android: con entreno en curso muestra la notificación; sin él, la quita
             import('./native-bridge.js').then(m => m.refreshWorkoutNotification(true)).catch(() => {});
             markUserDocReady();
+            if (onReady) onReady();
         } else if (!serverChecked && !fromCache && !hasPendingWrites && !workoutTouched) {
             // Se abrió con la copia del teléfono: si el entreno se empezó o terminó
             // en otro dispositivo, vale lo que dice el servidor

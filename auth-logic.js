@@ -4,6 +4,7 @@ import * as Device from './device-security.js';
 import * as SecurityUI from './security-ui.js';
 import * as Native from './native-bridge.js';
 import { confirmAction } from './utils.js';
+import { restoreLastState, clearLastState, unlockScreen } from './last-state.js';
 
 let stopDeviceWatch = null;
 let authRun = 0; // evita que una comprobación vieja actúe tras cambiar de usuario
@@ -13,24 +14,33 @@ function stopWatching() {
 }
 
 export function initAuth(refreshUI) {
+    // App Android: usuario cuya última pantalla ya se está mostrando (o null)
+    let shownUid = restoreLastState();
     FB.onAuthStateChanged(FB.auth, (user) => {
         const run = ++authRun;
         stopWatching();
-        // Mientras no se compruebe el dispositivo no se cargan datos del usuario
-        loadUserData(null, refreshUI);
+        const keepScreen = !!user && user.uid === shownUid;
+        shownUid = null;
+        if (!keepScreen) {
+            // Mientras no se compruebe el dispositivo no se cargan datos del usuario
+            loadUserData(null, refreshUI);
+            clearLastState();
+            unlockScreen();
+        }
 
         if (!user) {
             SecurityUI.hideSecurityScreen();
             return;
         }
-        checkDevice(user, refreshUI, run);
+        checkDevice(user, refreshUI, run, keepScreen);
     });
+    return !!shownUid;
 }
 
 /** ¿Este navegador puede abrir la app directamente o hay que pedir la contraseña? */
-async function checkDevice(user, refreshUI, run) {
+async function checkDevice(user, refreshUI, run, keepScreen = false) {
     const stillCurrent = () => run === authRun;
-    SecurityUI.showCheckingScreen();
+    if (!keepScreen) SecurityUI.showCheckingScreen();
 
     // App Android: abre al momento con lo guardado en el teléfono, haya o no internet
     if (Native.isNativeApp() && await Device.canOpenFromCache(user.uid)) {
@@ -38,10 +48,17 @@ async function checkDevice(user, refreshUI, run) {
         stopWatching();
         stopDeviceWatch = Device.watchCachedDevice(user.uid, () => closeRevokedDevice(user.uid));
         SecurityUI.hideSecurityScreen();
-        loadUserData(user, refreshUI);
+        loadUserData(user, refreshUI, { keepScreen, onReady: unlockScreen });
         return;
     }
     if (!stillCurrent()) return;
+    if (keepScreen) {
+        // Faltan los datos en el teléfono: se hace la comprobación normal
+        loadUserData(null, refreshUI);
+        clearLastState();
+        unlockScreen();
+        SecurityUI.showCheckingScreen();
+    }
 
     try {
         const record = await Device.getPasswordRecord(user.uid);

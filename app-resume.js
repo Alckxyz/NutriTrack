@@ -6,8 +6,10 @@
 // y al abrir de nuevo (si pasó poco tiempo) se vuelve ahí.
 // El entrenamiento en curso ya se guarda en Firebase y el descanso en exercise-timer.js.
 
+import { isNativeApp } from './native-bridge.js';
+
 const KEY = 'nutritrack_resume_view';
-const MAX_AGE_MS = 30 * 60 * 1000; // pasado este rato, se abre normal (pestaña Calorías)
+const MAX_AGE_MS = 30 * 60 * 1000; // en el navegador, pasado este rato se abre normal (pestaña Calorías)
 
 function currentView() {
     const exView = document.getElementById('exercises-view');
@@ -50,7 +52,8 @@ export function initAppResume() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { saved = null; }
 
-    if (saved && Date.now() - (saved.savedAt || 0) < MAX_AGE_MS) {
+    // La app Android vuelve siempre a donde se quedó
+    if (saved && (isNativeApp() || Date.now() - (saved.savedAt || 0) < MAX_AGE_MS)) {
         if (saved.view === 'exercises') document.getElementById('nav-exercises-btn')?.click();
         restoreScroll(saved.scrollY);
     }
