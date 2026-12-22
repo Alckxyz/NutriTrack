@@ -85,9 +85,14 @@ jobs:
           git tag -f android-latest
           git push -f origin refs/tags/android-latest
 
+          # La app lee aquí cuál es la última versión (ver app-update.js)
+          echo '{"code": ${{ github.run_number }}, "name": "1.0.${{ github.run_number }}"}' > version.json
+
           if gh release view android-latest > /dev/null 2>&1; then
+            # El APK primero: version.json solo anuncia lo que ya se puede descargar
             gh release upload android-latest NutriTrack.apk --clobber
+            gh release upload android-latest version.json --clobber
             gh release edit android-latest --title "$TITLE" --notes "$NOTES" --draft=false --latest
           else
-            gh release create android-latest NutriTrack.apk --title "$TITLE" --notes "$NOTES" --verify-tag --latest
+            gh release create android-latest NutriTrack.apk version.json --title "$TITLE" --notes "$NOTES" --verify-tag --latest
           fi

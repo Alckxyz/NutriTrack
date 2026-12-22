@@ -3,7 +3,8 @@
 // La app lleva la web dentro para funcionar sin internet: cualquier cambio, de la web
 // o nativo, llega al teléfono instalando un APK nuevo.
 // GitHub Actions publica cada APK en la release "android-latest" con el título
-// "NutriTrack Android (versión 1.0.N)", y N es el versionCode del APK.
+// "NutriTrack Android (versión 1.0.N)", y N es el versionCode del APK. Junto al APK va
+// version.json con ese número: se lee sin el límite de 60 consultas por hora de la API.
 // Al tocar el botón se compara con la versión instalada y, si hay una más nueva,
 // se ofrece descargarla e instalarla (plugin nativo AppUpdate).
 //
@@ -14,6 +15,7 @@ const RELEASE_TAG = 'android-latest';
 const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}`;
 const RELEASE_PAGE = `https://github.com/${REPO}/releases/tag/${RELEASE_TAG}`;
 const APK_URL = `https://github.com/${REPO}/releases/download/${RELEASE_TAG}/NutriTrack.apk`;
+const VERSION_URL = `https://github.com/${REPO}/releases/download/${RELEASE_TAG}/version.json`;
 
 function isNativeApp() {
     try {
@@ -43,6 +45,27 @@ async function installedVersion() {
 }
 
 /** Última versión publicada en GitHub: { code, name, apkUrl }. */
+async function fetchLatestVersion() {
+    try {
+        return await fetchVersionFile();
+    } catch (e) {
+        console.warn('No se pudo leer version.json; se consulta la API', e);
+        return fetchLatestRelease();
+    }
+}
+
+/** Lee version.json con Android (GitHub no deja que lo lea una página web). */
+async function fetchVersionFile() {
+    const res = await window.Capacitor.Plugins.CapacitorHttp.get({
+        url: VERSION_URL, responseType: 'text', connectTimeout: 10000, readTimeout: 10000
+    });
+    if (res.status !== 200) throw new Error(`version.json respondió ${res.status}`);
+    const data = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+    if (!Number.isInteger(data?.code) || !data.name) throw new Error('version.json no válido');
+    return { code: data.code, name: data.name, apkUrl: APK_URL };
+}
+
+/** Lo mismo con la API de GitHub, por si falla el archivo. */
 async function fetchLatestRelease() {
     const res = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
     if (!res.ok) {
@@ -114,7 +137,7 @@ function buildSection() {
         installBtn.hidden = true;
         setStatus('Buscando…');
         try {
-            latest = await fetchLatestRelease();
+            latest = await fetchLatestVersion();
             const isNewer = installed ? latest.code > installed.code : true;
             if (isNewer) {
                 setStatus(`Hay una versión nueva: ${latest.name}. Se instala encima de la actual sin perder nada.`, 'var(--primary)');
