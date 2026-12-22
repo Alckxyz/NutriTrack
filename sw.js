@@ -5,7 +5,7 @@
 // "sin cambios" y es casi instantáneo. Solo si no hay conexión se usa la copia
 // guardada. Así nunca hace falta Ctrl+F5 ni borrar la caché a mano.
 //
-// Firebase, Google y las librerías externas no pasan por aquí.
+// Las llamadas a Firebase y Google no pasan por aquí.
 
 const CACHE_NAME = 'nutritrack-files';
 

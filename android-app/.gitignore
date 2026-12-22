@@ -1,1 +1,3 @@
 node_modules/
+# Copia de la web (la genera scripts/build-web.mjs)
+www/

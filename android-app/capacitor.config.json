@@ -3,8 +3,8 @@
   "appName": "NutriTrack",
   "webDir": "www",
   "server": {
-    "url": "https://alckxyz.github.io/NutriTrack/",
-    "cleartext": false
+    "hostname": "alckxyz.github.io",
+    "androidScheme": "https"
   },
   "android": {
     "backgroundColor": "#080909"

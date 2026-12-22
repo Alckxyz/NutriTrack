@@ -1,10 +1,10 @@
 # Compila la app Android de NutriTrack y la publica en GitHub.
 #
-# Se ejecuta sola cuando cambia algo dentro de android-app/ (o a mano desde la
+# Se ejecuta sola cuando cambia la app o la web, que va dentro del APK (o a mano desde la
 # pestaña "Actions" > "App Android" > "Run workflow").
 # El APK queda en: https://github.com/Alckxyz/NutriTrack/releases/tag/android-latest
 #
-# Los cambios de la web NO necesitan esto: la app carga la web publicada.
+# El teléfono recibe los cambios al instalar el APK nuevo (Ajustes > Buscar actualización).
 
 name: App Android
 
@@ -13,6 +13,11 @@ on:
     branches: [main]
     paths:
       - 'android-app/**'
+      - '*.js'
+      - '*.css'
+      - 'index.html'
+      - 'icon_logo.png'
+      - 'vendor/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -51,7 +56,7 @@ jobs:
         run: npm ci
 
       - name: Preparar el proyecto Android
-        run: npx cap sync android
+        run: npm run sync
 
       - name: Compilar APK
         working-directory: android-app/android

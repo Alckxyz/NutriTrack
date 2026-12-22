@@ -478,3 +478,15 @@ button {
 }
 /* En el ordenador se ve la de la columna; la de la línea del descanso es para el celular */
 .suggestion-chip.chip-mobile { display: none; }
+
+/* App Android: aviso de conexión y sincronización */
+.offline-status {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+    text-align: center;
+    color: #fff;
+    background: #4a4a4a;
+}
+.offline-status[hidden] { display: none; }
+.offline-status[data-kind="syncing"] { background: #1f5f8b; }
+.offline-status[data-kind="done"] { background: #2e7d4f; }

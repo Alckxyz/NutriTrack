@@ -1,7 +1,7 @@
 // Ajustes: en la app Android, botón "Buscar actualización"; en la web, botón para descargar el APK.
 //
-// La web se actualiza sola (la app carga la web publicada), pero los cambios nativos
-// (sonidos, notificaciones, colores de la barra...) necesitan instalar un APK nuevo.
+// La app lleva la web dentro para funcionar sin internet: cualquier cambio, de la web
+// o nativo, llega al teléfono instalando un APK nuevo.
 // GitHub Actions publica cada APK en la release "android-latest" con el título
 // "NutriTrack Android (versión 1.0.N)", y N es el versionCode del APK.
 // Al tocar el botón se compara con la versión instalada y, si hay una más nueva,

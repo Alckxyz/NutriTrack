@@ -15,6 +15,7 @@ import * as ExerciseLogic from './exercise-logic.js';
 import * as ExerciseUI from './exercise-ui.js';
 import { initTimerUI, restoreRestTimer } from './exercise-timer.js';
 import { initAppResume } from './app-resume.js';
+import { initOfflineStatus } from './offline-status.js';
 
 // --- DOM Injection ---
 if (dom.modalsOutlet) {
@@ -181,9 +182,11 @@ function setupGlobalUI() {
 // Initial Run
 AuthLogic.initAuth(refreshUI);
 initBackButton();
+initOfflineStatus();
 
-// Service worker: carga siempre la última versión de la app (ver sw.js)
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+// Service worker: carga siempre la última versión de la app (ver sw.js).
+// Dentro del APK no hace falta: los archivos ya están en el teléfono.
+if (!document.documentElement.hasAttribute('data-bundled') && 'serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker no registrado:', err));
 }
 SettingsLogic.initSettingsUI(refreshUI);

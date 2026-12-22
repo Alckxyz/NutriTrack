@@ -10,6 +10,36 @@ let routinesListener = null;
 let workoutLogsListener = null;
 let exerciseListeners = {};
 
+// Lo último que se sabe que hay guardado, como texto: { campo: json } y { fecha: json }.
+// null = todavía no han llegado los datos del usuario.
+let savedFields = null;
+let savedDays = {};
+// ¿Se tocó el entrenamiento en curso desde que se abrió la app?
+let workoutTouched = false;
+
+function rememberSaved(data) {
+    const { dailyPlans, ...fields } = data || {};
+    const toJson = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => [k, JSON.stringify(v)]));
+    savedFields = toJson(fields);
+    savedDays = toJson(dailyPlans);
+}
+
+function defaultDailyMeals(date) {
+    return [
+        { id: 'm1-' + date, name: 'Desayuno', items: [] },
+        { id: 'm2-' + date, name: 'Almuerzo', items: [] },
+        { id: 'm3-' + date, name: 'Cena', items: [] }
+    ];
+}
+
+/** Días cambiados. Los que solo se abrieron (comidas vacías por defecto) no cuentan. */
+function changedDays() {
+    return Object.fromEntries(Object.entries(state.dailyPlans).filter(([date, meals]) => {
+        const json = JSON.stringify(meals);
+        return json !== (savedDays[date] ?? JSON.stringify(defaultDailyMeals(date)));
+    }));
+}
+
 /**
  * Las series marcadas solo tienen sentido durante un entreno. Al cargar la app,
  * si una rutina tiene series marcadas pero no hay entreno en curso en ella
@@ -58,11 +88,7 @@ export function getCurrentMeals() {
     } else {
         const date = state.currentDate;
         if (!state.dailyPlans[date]) {
-            state.dailyPlans[date] = [
-                { id: 'm1-' + date, name: 'Desayuno', items: [] },
-                { id: 'm2-' + date, name: 'Almuerzo', items: [] },
-                { id: 'm3-' + date, name: 'Cena', items: [] }
-            ];
+            state.dailyPlans[date] = defaultDailyMeals(date);
         }
         return state.dailyPlans[date];
     }
@@ -83,13 +109,19 @@ export const saveState = async (callback) => {
         return;
     }
 
+    // Sin los datos cargados se guardarían los valores vacíos encima de los reales
+    if (!savedFields) {
+        showToast("⏳ Tus datos aún se están cargando");
+        if (callback) callback();
+        return;
+    }
+
     const uid = state.user.uid;
-    const dataToSave = {
+    const allData = {
         mode: state.mode,
         displayName: state.displayName,
         standardPlans: state.standardPlans,
         currentStandardPlanId: state.currentStandardPlanId,
-        dailyPlans: state.dailyPlans,
         goals: state.goals,
         visibleMicros: state.visibleMicros || [],
         timerEnabled: state.timerEnabled,
@@ -101,6 +133,17 @@ export const saveState = async (callback) => {
         exercisePlans: state.exercisePlans || [],
         currentExercisePlanId: state.currentExercisePlanId || 'ep1'
     };
+
+    // Solo se envía lo que cambió: así, lo hecho sin conexión en el teléfono no pisa
+    // al sincronizar lo que se editó mientras tanto en otro dispositivo.
+    const dataToSave = Object.fromEntries(
+        Object.entries(allData).filter(([key, value]) => JSON.stringify(value) !== savedFields[key]));
+    const days = changedDays();
+    if (Object.keys(days).length > 0) dataToSave.dailyPlans = days;
+    if (Object.keys(dataToSave).length === 0) {
+        if (callback) callback();
+        return;
+    }
 
     try {
         const userDocRef = FB.doc(FB.db, 'users', uid);
@@ -116,6 +159,7 @@ export const saveState = async (callback) => {
  * Así sobrevive a una recarga de la página o al cambio de dispositivo.
  */
 export async function persistActiveWorkout() {
+    workoutTouched = true;
     // App Android: la notificación del entrenamiento sigue al estado actual
     import('./native-bridge.js').then(m => m.refreshWorkoutNotification()).catch(() => {});
     if (!state.user) return;
@@ -139,6 +183,9 @@ export async function loadUserData(user, refreshUI) {
     Object.assign(state, createDefaultUserData());
     state.user = user;
     _rawFoods.personal = [];
+    savedFields = null;
+    savedDays = {};
+    workoutTouched = false;
 
     if (!user) {
         updateMergedFoodList();
@@ -148,11 +195,15 @@ export async function loadUserData(user, refreshUI) {
 
     const userDocRef = FB.doc(FB.db, 'users', user.uid);
     let isFirstUserSnapshot = true;
+    let serverChecked = false;
     // Se resuelve cuando ya se sabe si hay un entreno en curso
     let markUserDocReady;
     const userDocReady = new Promise(resolve => { markUserDocReady = resolve; });
     userDataListener = FB.onSnapshot(userDocRef, (snapshot) => {
         const data = snapshot.data();
+        const { fromCache, hasPendingWrites } = snapshot.metadata;
+        if (!data && fromCache) return; // sin conexión y sin copia: aún no se sabe nada
+        rememberSaved(data);
         // El entrenamiento en curso se recupera solo al cargar la página;
         // después manda la copia en memoria, que es la que se va modificando.
         if (isFirstUserSnapshot) {
@@ -165,7 +216,17 @@ export async function loadUserData(user, refreshUI) {
             // App Android: con entreno en curso muestra la notificación; sin él, la quita
             import('./native-bridge.js').then(m => m.refreshWorkoutNotification(true)).catch(() => {});
             markUserDocReady();
+        } else if (!serverChecked && !fromCache && !hasPendingWrites && !workoutTouched) {
+            // Se abrió con la copia del teléfono: si el entreno se empezó o terminó
+            // en otro dispositivo, vale lo que dice el servidor
+            const remote = data?.activeWorkout?.exercises ? data.activeWorkout : null;
+            if (JSON.stringify(remote) !== JSON.stringify(state.activeWorkout)) {
+                state.activeWorkout = remote;
+                if (remote) state.expandedRoutines.add(remote.routineId);
+                import('./native-bridge.js').then(m => m.refreshWorkoutNotification(true)).catch(() => {});
+            }
         }
+        if (!fromCache) serverChecked = true;
         if (data) {
             state.mode = data.mode || state.mode;
             state.displayName = data.displayName || user.displayName || '';
@@ -207,7 +268,8 @@ export async function loadUserData(user, refreshUI) {
     const userFoodsCol = FB.collection(FB.db, 'users', user.uid, 'foods');
     userFoodsListener = FB.onSnapshot(userFoodsCol, (snapshot) => {
         _rawFoods.personal = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), source: 'user' }));
-        snapshot.docs.forEach(async (docSnap) => {
+        // Con la copia del teléfono no: se repetiría al llegar la del servidor
+        if (!snapshot.metadata.fromCache) snapshot.docs.forEach(async (docSnap) => {
             const data = docSnap.data();
             if (data.conversions && Array.isArray(data.conversions) && data.conversions.length > 0) {
                 for (const c of data.conversions) {

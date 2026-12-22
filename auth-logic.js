@@ -3,6 +3,7 @@ import { state, loadUserData } from './state.js';
 import * as Device from './device-security.js';
 import * as SecurityUI from './security-ui.js';
 import * as Native from './native-bridge.js';
+import { confirmAction } from './utils.js';
 
 let stopDeviceWatch = null;
 let authRun = 0; // evita que una comprobación vieja actúe tras cambiar de usuario
@@ -30,6 +31,17 @@ export function initAuth(refreshUI) {
 async function checkDevice(user, refreshUI, run) {
     const stillCurrent = () => run === authRun;
     SecurityUI.showCheckingScreen();
+
+    // App Android: abre al momento con lo guardado en el teléfono, haya o no internet
+    if (Native.isNativeApp() && await Device.canOpenFromCache(user.uid)) {
+        if (!stillCurrent()) return;
+        stopWatching();
+        stopDeviceWatch = Device.watchCachedDevice(user.uid, () => closeRevokedDevice(user.uid));
+        SecurityUI.hideSecurityScreen();
+        loadUserData(user, refreshUI);
+        return;
+    }
+    if (!stillCurrent()) return;
 
     try {
         const record = await Device.getPasswordRecord(user.uid);
@@ -75,18 +87,20 @@ async function checkDevice(user, refreshUI, run) {
     }
 }
 
+async function closeRevokedDevice(uid) {
+    stopWatching();
+    Device.forgetThisDevice(uid);
+    await FB.signOut(FB.auth);
+    alert("Se cerró la sesión en este dispositivo desde otro dispositivo.");
+}
+
 /** Marca este navegador como de confianza y carga los datos. */
 async function openApp(user, refreshUI, run) {
     try {
         await Device.registerThisDevice(user.uid);
         if (run !== authRun) return;
         stopWatching();
-        stopDeviceWatch = Device.watchThisDevice(user.uid, async () => {
-            stopWatching();
-            Device.forgetThisDevice(user.uid);
-            await FB.signOut(FB.auth);
-            alert("Se cerró la sesión en este dispositivo desde otro dispositivo.");
-        });
+        stopDeviceWatch = Device.watchThisDevice(user.uid, () => closeRevokedDevice(user.uid));
     } catch (e) {
         console.error("No se pudo registrar el dispositivo:", e);
     }
@@ -115,6 +129,9 @@ export async function login() {
 /** Cerrar sesión aquí: quita este navegador de "Mis dispositivos". */
 export async function logout() {
     const user = FB.auth.currentUser;
+    if (Native.isNativeApp() && !navigator.onLine && !(await confirmAction(
+        'No hay internet. Si cierras la sesión no podrás volver a entrar hasta tener conexión, y los cambios sin enviar no se subirán hasta que entres otra vez con esta cuenta.',
+        'Cerrar sesión', { okText: 'Cerrar sesión', isDanger: true }))) return;
     stopWatching(); // si no, borrar el propio dispositivo dispararía el aviso de "cerrada desde otro"
     if (user) await Device.removeThisDevice(user.uid);
     // onAuthStateChanged se encarga de limpiar el estado y refrescar la UI
@@ -151,7 +168,12 @@ export function updateAuthUI() {
     if (state.user) {
         if (loginBtn) loginBtn.classList.add('hidden');
         if (userProfile) userProfile.classList.remove('hidden');
-        if (userAvatar) userAvatar.src = state.user.photoURL || initialAvatar(state.user.displayName);
+        if (userAvatar) {
+            const fallback = initialAvatar(state.user.displayName);
+            // Sin internet la foto de Google no carga: se muestra la inicial
+            userAvatar.onerror = () => { userAvatar.onerror = null; userAvatar.src = fallback; };
+            userAvatar.src = state.user.photoURL || fallback;
+        }
     } else {
         if (loginBtn) loginBtn.classList.remove('hidden');
         if (userProfile) userProfile.classList.add('hidden');
