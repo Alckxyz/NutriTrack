@@ -23,7 +23,7 @@
 }
 
 /* Top layer modals (Tools and pickers that overlap editors) */
-#food-modal, #recipe-details-modal, #external-food-modal, #scan-modal, #ai-food-modal, #ai-key-modal {
+#food-modal, #recipe-details-modal, #external-food-modal, #scan-modal, #ai-food-modal {
     z-index: 1300;
 }
 
@@ -148,7 +148,7 @@
 }
 
 /* Añadir alimento desde fuera: buscar, escanear o pegar */
-#db-modal h2, #external-food-modal h2, #scan-modal h2, #ai-food-modal h2, #ai-key-modal h2 {
+#db-modal h2, #external-food-modal h2, #scan-modal h2, #ai-food-modal h2 {
     margin-bottom: 1rem;
     padding-right: 2rem; /* sitio para la × */
 }
@@ -181,7 +181,7 @@
     font-size: 0.8rem;
 }
 
-#external-search-input, #scan-code-input, #ai-key-input {
+#external-search-input, #scan-code-input {
     width: 100%;
     min-width: 0;
     padding: 10px;
@@ -289,11 +289,11 @@
     color: var(--secondary);
 }
 
-#ai-food-submit, #ai-food-cancel, #ai-key-save, #ai-key-delete, #ai-copy-prompt, #ai-paste-submit {
+#ai-food-submit, #ai-food-cancel, #ai-copy-prompt, #ai-paste-submit {
     width: 100%;
 }
 
-#ai-key-delete, #ai-food-cancel {
+#ai-food-cancel {
     margin-top: 8px;
 }
 
@@ -317,12 +317,8 @@
     animation: security-spin 0.8s linear infinite;
 }
 
-.ai-usage {
+#ai-usage {
     margin: 0.75rem 0;
-}
-
-.ai-usage a {
-    color: var(--secondary);
 }
 
 .ai-steps {
@@ -353,12 +349,6 @@
     margin: 0.75rem 0;
 }
 
-.ai-guide ul.ai-steps {
-    margin-bottom: 0;
-    font-size: 0.8rem;
-    color: var(--text-light);
-}
-
 .ai-other {
     margin-bottom: 0;
 }
@@ -373,16 +363,6 @@
     color: var(--text);
     font-family: monospace;
     resize: vertical;
-}
-
-.ai-guide-link {
-    display: block;
-    padding: 10px;
-    border: 1px solid var(--secondary);
-    border-radius: 6px;
-    color: var(--secondary);
-    text-align: center;
-    text-decoration: none;
 }
 
 /* Settings Sections */

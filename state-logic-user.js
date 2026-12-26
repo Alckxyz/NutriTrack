@@ -8,6 +8,7 @@ let userFoodsListener = null;
 let weightEntriesListener = null;
 let routinesListener = null;
 let workoutLogsListener = null;
+let geminiKeyListener = null;
 let exerciseListeners = {};
 
 // Lo último que se sabe que hay guardado, como texto: { campo: json } y { fecha: json }.
@@ -61,9 +62,9 @@ function clearStaleSeries(uid, routineId, exercises) {
 }
 
 function stopUserListeners() {
-    [userDataListener, userFoodsListener, weightEntriesListener, routinesListener, workoutLogsListener]
+    [userDataListener, userFoodsListener, weightEntriesListener, routinesListener, workoutLogsListener, geminiKeyListener]
         .forEach(unsub => { if (unsub) unsub(); });
-    userDataListener = userFoodsListener = weightEntriesListener = routinesListener = workoutLogsListener = null;
+    userDataListener = userFoodsListener = weightEntriesListener = routinesListener = workoutLogsListener = geminiKeyListener = null;
     Object.values(exerciseListeners).forEach(unsub => unsub());
     exerciseListeners = {};
 }
@@ -180,22 +181,6 @@ export async function persistActiveWorkout() {
     }
 }
 
-/** Clave de Gemini: vale la de la cuenta. La versión 1.0.28 la guardaba solo en el dispositivo: se sube una vez. */
-function syncGeminiKey(uid, data, fromCache) {
-    state.geminiKey = data?.geminiKey || '';
-    state.geminiUsage = data?.geminiUsage || null; // ver remainingUses en ai-food.js
-    const oldPlace = 'nutritrack-gemini-key:' + uid;
-    try {
-        const old = localStorage.getItem(oldPlace);
-        if (!old || fromCache) return;
-        if (data?.geminiKey !== undefined) return localStorage.removeItem(oldPlace);
-        state.geminiKey = old;
-        FB.setDoc(FB.doc(FB.db, 'users', uid), { geminiKey: old }, { merge: true })
-            .then(() => localStorage.removeItem(oldPlace))
-            .catch(err => console.warn('Gemini key not moved:', err));
-    } catch (e) { /* sin almacenamiento local no hay nada que mover */ }
-}
-
 /**
  * @param {object} options keepScreen: ya se está mostrando la última copia de este usuario
  *   (last-state.js); se deja en pantalla hasta que lleguen los datos. onReady: han llegado.
@@ -206,7 +191,6 @@ export async function loadUserData(user, refreshUI, { keepScreen = false, onRead
     if (!keepScreen) Object.assign(state, createDefaultUserData());
     state.user = user;
     state.geminiKey = '';
-    state.geminiUsage = null;
     _rawFoods.personal = [];
     savedFields = null;
     savedDays = {};
@@ -229,7 +213,6 @@ export async function loadUserData(user, refreshUI, { keepScreen = false, onRead
         const { fromCache, hasPendingWrites } = snapshot.metadata;
         if (!data && fromCache) return; // sin conexión y sin copia: aún no se sabe nada
         rememberSaved(data);
-        syncGeminiKey(user.uid, data, fromCache);
         // El entrenamiento en curso se recupera solo al cargar la página;
         // después manda la copia en memoria, que es la que se va modificando.
         if (isFirstUserSnapshot) {
@@ -296,6 +279,11 @@ export async function loadUserData(user, refreshUI, { keepScreen = false, onRead
             state.displayName = user.displayName || '';
         }
     });
+
+    // Clave de Gemini de todas las cuentas (ver ai-food.js)
+    geminiKeyListener = FB.onSnapshot(FB.doc(FB.db, 'shared', 'gemini'), (snapshot) => {
+        state.geminiKey = String(snapshot.data()?.key || '').trim();
+    }, err => console.warn('Gemini key not loaded:', err));
 
     const userFoodsCol = FB.collection(FB.db, 'users', user.uid, 'foods');
     userFoodsListener = FB.onSnapshot(userFoodsCol, (snapshot) => {

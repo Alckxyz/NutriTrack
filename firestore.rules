@@ -51,8 +51,7 @@ service cloud.firestore {
     // Datos por usuario
     // =========================
     match /users/{userId} {
-      // Planes, objetivos (peso, edad, sexo), entrenamiento en curso y clave de Gemini:
-      // solo el dueño. No abrir esta lectura a otros usuarios.
+      // Planes, objetivos (peso, edad, sexo) y entrenamiento en curso: solo el dueño
       allow read, write: if isOwner(userId);
 
       match /weightEntries/{entryId} {
@@ -91,6 +90,26 @@ service cloud.firestore {
       match /security/{docId} {
         allow read, write: if isOwner(userId);
       }
+    }
+
+    // =========================
+    // Gemini ("Rellenar con IA")
+    // =========================
+    // Clave que usan todas las cuentas. Se lee con la sesión iniciada y nadie la
+    // cambia desde la app: solo el administrador, en la consola de Firebase.
+    match /shared/gemini {
+      allow get: if signedIn();
+    }
+
+    // Consultas gastadas cada día entre todos: solo se puede sumar de una en una
+    match /geminiUsage/{day} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['used'])
+        && request.resource.data.used == 1;
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(['used'])
+        && request.resource.data.used == resource.data.used + 1;
     }
 
     // =========================

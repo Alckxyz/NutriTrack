@@ -55,12 +55,12 @@ function skipAuthWait() {
 
 const store = isNative ? createOfflineStore(FS) : FS;
 const { addDoc, setDoc, updateDoc, deleteDoc, getDocs, serverTimestamp } = store;
-const { collection, collectionGroup, doc, onSnapshot, query, orderBy, getDocFromServer, getDocFromCache, waitForPendingWrites, deleteField, Timestamp } = FS;
+const { collection, collectionGroup, doc, onSnapshot, query, orderBy, getDocFromServer, getDocFromCache, waitForPendingWrites, deleteField, increment, Timestamp } = FS;
 
 // Las reglas de seguridad de Firestore están en firestore.rules
 
 export { 
     db, auth, provider, 
     GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged, 
-    collection, collectionGroup, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocFromServer, getDocFromCache, getDocs, waitForPendingWrites, deleteField, serverTimestamp, Timestamp
+    collection, collectionGroup, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, getDocFromServer, getDocFromCache, getDocs, waitForPendingWrites, deleteField, increment, serverTimestamp, Timestamp
 };

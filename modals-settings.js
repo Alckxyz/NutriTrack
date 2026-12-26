@@ -72,11 +72,6 @@ export const settingsModals = `
             </div>
 
             <div class="settings-section">
-                <h3 data-t="ai_settings_title">${t('ai_settings_title')}</h3>
-                <button type="button" id="ai-settings-btn" class="secondary-btn" style="width: 100%;" data-t="ai_settings_btn">${t('ai_settings_btn')}</button>
-            </div>
-
-            <div class="settings-section">
                 <h3 data-t="settings_visible_micros">Micronutrientes Visibles</h3>
                 <p style="font-size: 0.75rem; color: var(--text-light); margin-bottom: 10px;">Selecciona qué vitaminas y minerales quieres ver en el resumen diario.</p>
                 <div id="visible-micros-selection" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; padding: 10px; background: var(--input-bg); border-radius: 6px; border: 1px solid var(--border);">
@@ -110,7 +105,8 @@ export const settingsModals = `
                 <p id="ai-food-status" class="ai-status" role="status"></p>
                 <button type="submit" id="ai-food-submit" class="primary-btn" data-t="ai_submit">${t('ai_submit')}</button>
                 <button type="button" id="ai-food-cancel" class="secondary-btn hidden" data-t="ai_cancel">${t('ai_cancel')}</button>
-                <p class="ai-usage external-help hidden"><span></span> <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener" data-t="ai_uses_link">${t('ai_uses_link')}</a></p>
+                <p id="ai-usage" class="external-help hidden"></p>
+                <p class="external-help" data-t="ai_privacy">${t('ai_privacy')}</p>
             </form>
             <details class="ai-guide ai-other">
                 <summary data-t="ai_other_title">${t('ai_other_title')}</summary>
@@ -124,40 +120,6 @@ export const settingsModals = `
                 <p id="ai-paste-status" class="ai-status" role="status"></p>
                 <button type="button" id="ai-paste-submit" class="primary-btn" data-t="ai_paste_submit">${t('ai_paste_submit')}</button>
             </details>
-        </div>
-    </div>
-
-    <!-- Clave de Gemini -->
-    <div id="ai-key-modal" class="modal">
-        <div class="modal-content" style="max-width: 450px;">
-            <span class="close-btn">&times;</span>
-            <h2 data-t="ai_key_title">${t('ai_key_title')}</h2>
-            <p class="external-help" data-t="ai_key_intro">${t('ai_key_intro')}</p>
-            <p class="ai-usage external-help hidden"><span></span> <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener" data-t="ai_uses_link">${t('ai_uses_link')}</a></p>
-            <details class="ai-guide" open>
-                <summary data-t="ai_guide_title">${t('ai_guide_title')}</summary>
-                <ol class="ai-steps">
-                    <li data-t="ai_guide_1">${t('ai_guide_1')}</li>
-                    <li data-t="ai_guide_2">${t('ai_guide_2')}</li>
-                    <li data-t="ai_guide_3">${t('ai_guide_3')}</li>
-                    <li data-t="ai_guide_4">${t('ai_guide_4')}</li>
-                    <li data-t="ai_guide_5">${t('ai_guide_5')}</li>
-                    <li data-t="ai_guide_6">${t('ai_guide_6')}</li>
-                </ol>
-                <a class="ai-guide-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" data-t="ai_guide_link">${t('ai_guide_link')}</a>
-                <ul class="ai-steps">
-                    <li data-t="ai_guide_free">${t('ai_guide_free')}</li>
-                    <li data-t="ai_guide_limit">${t('ai_guide_limit')}</li>
-                    <li data-t="ai_guide_age">${t('ai_guide_age')}</li>
-                </ul>
-            </details>
-            <form id="ai-key-form">
-                <input type="password" id="ai-key-input" autocomplete="off" data-t-placeholder="ai_key_placeholder" placeholder="${t('ai_key_placeholder')}" aria-label="${t('ai_key_title')}">
-                <p id="ai-key-status" class="ai-status" role="status"></p>
-                <button type="submit" id="ai-key-save" class="primary-btn" data-t="ai_key_save">${t('ai_key_save')}</button>
-                <button type="button" id="ai-key-delete" class="secondary-btn hidden" data-t="ai_key_delete">${t('ai_key_delete')}</button>
-            </form>
-            <p class="external-help" data-t="ai_key_privacy">${t('ai_key_privacy')}</p>
         </div>
     </div>
 

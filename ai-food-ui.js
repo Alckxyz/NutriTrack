@@ -1,9 +1,9 @@
-// Ventanas de "Rellenar con IA" y de la clave de Gemini (también se abre desde Ajustes).
+// Ventana de "Rellenar con IA".
 
-import { state, isUserDataReady } from './state.js';
+import { state } from './state.js';
 import { t } from './i18n.js';
 import { showToast, confirmAction } from './utils.js';
-import { getKey, setKey, checkKey, askFood, buildPrompt, readAnswer, remainingUses } from './ai-food.js';
+import { askFood, buildPrompt, readAnswer, loadUsage, remainingUses } from './ai-food.js';
 
 const $ = (id) => document.getElementById(id);
 const isOpen = (modal) => modal.style.display === 'block';
@@ -14,32 +14,11 @@ let fillForm = null;
 let photo = null;
 let pending = null;          // consulta en marcha
 let askingCancel = false;    // se está preguntando si cancelarla
-let continueToFood = false;  // la clave se pidió al ir a consultar un alimento
 
 export function initAiFood(callbacks) {
     ({ fillForm } = callbacks);
 
-    // La clave está en la cuenta: hace falta la sesión y que ya hayan llegado los datos
-    const withAccount = (action) => () => {
-        if (!state.user) showToast('🔒 ' + t('ai_need_login'));
-        else if (!isUserDataReady()) showToast('⏳ ' + t('ai_loading_account'));
-        else action();
-    };
-    $('ai-food-btn').onclick = openFood; // pegar la respuesta de otra IA no necesita clave
-    $('ai-settings-btn').onclick = withAccount(() => openKey(false));
-
-    $('ai-key-form').onsubmit = (e) => { e.preventDefault(); saveKey(); };
-    $('ai-key-delete').onclick = async () => {
-        try {
-            await setKey('');
-            $('ai-key-modal').style.display = 'none';
-            showToast('✅ ' + t('ai_key_deleted'));
-        } catch (err) {
-            console.error('Gemini key delete failed', err);
-            setStatus('ai-key-status', t('ai_key_save_error'));
-        }
-    };
-
+    $('ai-food-btn').onclick = openFood;
     $('ai-camera-btn').onclick = () => $('ai-camera-input').click();
     $('ai-gallery-btn').onclick = () => $('ai-gallery-input').click();
     for (const id of ['ai-camera-input', 'ai-gallery-input']) {
@@ -49,8 +28,7 @@ export function initAiFood(callbacks) {
         };
     }
     $('ai-photo-remove').onclick = () => setPhoto(null);
-    const consult = withAccount(fill);
-    $('ai-food-form').onsubmit = (e) => { e.preventDefault(); consult(); };
+    $('ai-food-form').onsubmit = (e) => { e.preventDefault(); fill(); };
     $('ai-food-cancel').onclick = () => askCancel();
     $('ai-copy-prompt').onclick = copyPrompt;
     $('ai-paste-submit').onclick = fillFromPaste;
@@ -66,44 +44,6 @@ export function initAiFood(callbacks) {
     }).observe(modal, { attributes: true, attributeFilter: ['style'] });
 }
 
-// ---------- Clave ----------
-
-function openKey(thenFood) {
-    continueToFood = thenFood;
-    $('ai-key-input').value = '';
-    $('ai-key-delete').classList.toggle('hidden', !getKey());
-    setStatus('ai-key-status', getKey() ? t('ai_key_saved_here') : '');
-    $('ai-key-modal').querySelector('details').open = !getKey(); // con clave ya puesta no hace falta
-    showUsage();
-    $('ai-key-modal').style.display = 'block';
-}
-
-async function saveKey() {
-    const key = $('ai-key-input').value.trim();
-    // Una clave tiene solo estos caracteres: otra cosa es un texto pegado por error
-    if (!/^[\w.-]{20,}$/.test(key)) return setStatus('ai-key-status', t('ai_error_key'));
-    setBusy('ai-key-save', true, 'ai_key_checking');
-    setStatus('ai-key-status', '');
-    try {
-        await checkKey(key);
-        try {
-            await setKey(key);
-        } catch (err) {
-            console.error('Gemini key save failed', err);
-            return setStatus('ai-key-status', t('ai_key_save_error'));
-        }
-        showToast('✅ ' + t('ai_key_saved'));
-        if (!isOpen($('ai-key-modal'))) return;
-        $('ai-key-modal').style.display = 'none';
-        if (continueToFood) fill();
-    } catch (err) {
-        console.warn('Gemini key check failed', err.code);
-        setStatus('ai-key-status', errorText(err));
-    } finally {
-        setBusy('ai-key-save', false, 'ai_key_save');
-    }
-}
-
 // ---------- Rellenar ----------
 
 function openFood() {
@@ -114,6 +54,7 @@ function openFood() {
     $('ai-paste-area').value = '';
     setStatus('ai-paste-status', '');
     showUsage();
+    if (state.user) loadUsage().then(showUsage);
     $('ai-food-modal').style.display = 'block';
 }
 
@@ -129,7 +70,8 @@ async function fill() {
     if (pending) return;
     const text = $('ai-food-text').value.trim();
     if (!text && !photo) return setStatus('ai-food-status', t('ai_need_input'));
-    if (!getKey()) return openKey(true);
+    if (!state.user) return setStatus('ai-food-status', '🔒 ' + t('ai_need_login'));
+    if (!state.geminiKey) return setStatus('ai-food-status', t('ai_no_key'));
 
     const request = pending = new AbortController();
     document.activeElement?.blur(); // en el celular, el teclado taparía el aviso
@@ -176,16 +118,14 @@ async function askCancel(closing = false) {
     }
 }
 
-/** Consultas gratuitas que quedan hoy, en la ventana de rellenar y en la de la clave. */
+/** Consultas gratuitas que quedan hoy entre todas las cuentas. */
 function showUsage() {
-    const { best, basic, renews } = remainingUses();
-    const text = t(best + basic ? 'ai_uses_left' : 'ai_uses_none')
-        .replace('{total}', best + basic).replace('{best}', best).replace('{basic}', basic)
-        .replace('{time}', renews.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
-    document.querySelectorAll('.ai-usage').forEach(box => {
-        box.classList.toggle('hidden', !getKey());
-        box.querySelector('span').textContent = text;
-    });
+    const uses = state.user && remainingUses();
+    $('ai-usage').classList.toggle('hidden', !uses);
+    if (!uses) return;
+    $('ai-usage').textContent = t(uses.left ? 'ai_uses_left' : 'ai_uses_none')
+        .replace('{total}', uses.left)
+        .replace('{time}', uses.renews.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
 }
 
 function useFood(food) {
@@ -194,7 +134,7 @@ function useFood(food) {
     fillForm(food);
 }
 
-// ---------- Otra IA, sin clave ----------
+// ---------- Otra IA ----------
 
 async function copyPrompt() {
     try {

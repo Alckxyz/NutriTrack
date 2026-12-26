@@ -1,7 +1,8 @@
 // "Rellenar con IA": le pide a Gemini los nutrientes de un alimento escrito o de la foto de un envase.
 //
-// Cada usuario pone su propia clave gratuita de Google AI Studio. Se guarda en su cuenta
-// (nunca en el código) y solo se envía a Google.
+// Todas las cuentas usan la misma clave gratuita de Google AI Studio. No está en el código, que
+// es público: el dueño la escribe a mano en Firestore (shared/gemini, campo "key"), que solo
+// se lee con la sesión iniciada. state-logic-user.js la deja en state.geminiKey.
 // La misma instrucción se puede copiar para otra IA: su respuesta pegada la lee el mismo lector.
 
 import { state } from './state.js';
@@ -10,10 +11,10 @@ import { AI_PROMPT } from './ai-prompt.js';
 import { parsePastedFood, exceedsBaseAmount } from './food-paste-parser.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
-// Los dos tienen uso gratuito. El segundo entra si el primero está saturado o sin cupo.
-const MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
-// Consultas gratuitas al día de cada uno. Si Google las cambia, se aprende del error al llegar al límite.
-const DAILY_LIMITS = [20, 500];
+// Los dos tienen uso gratuito. El segundo, más lento y con unas 20 consultas al día, solo entra
+// si el primero está saturado o sin cupo.
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
+const DAILY_LIMIT = 500; // consultas gratuitas al día del primero, entre todas las cuentas
 const TIMEOUT = 45000;
 const PHOTO_SIDE = 1600;
 
@@ -35,89 +36,69 @@ export class AiError extends Error {
     constructor(code, detail = '') { super(`${code} ${detail}`.trim()); this.code = code; }
 }
 
-// ---------- Clave ----------
-
-// Está en el documento privado de la cuenta (users/{uid}, que solo lee su dueño), así que
-// sirve en todos los dispositivos. state-logic-user.js la mantiene al día en state.geminiKey.
-
-export const getKey = () => state.geminiKey || '';
-
-/** Guarda la clave en la cuenta ('' la borra de todos los dispositivos). */
-export async function setKey(key) {
-    const changed = key !== getKey();
-    await FB.setDoc(FB.doc(FB.db, 'users', state.user.uid), { geminiKey: key }, { merge: true });
-    state.geminiKey = key;
-    if (changed) saveUsage({}); // otra clave suele ser otro proyecto de Google, con su propio cupo
-}
-
-/** Comprueba la clave sin gastar cupo. Lanza AiError si no sirve. */
-export async function checkKey(key) {
-    await request('?pageSize=1', key);
-}
-
 // ---------- Usos que quedan ----------
 
-// La API de Gemini no dice cuántos quedan: se cuentan aquí y se guardan en la cuenta, para
-// sumar los de todos los dispositivos. Es aproximado (no ve lo que se use fuera de la app).
-// state.geminiUsage = { day, used: { modelo: n }, limits: { modelo: n } }
+// La API de Gemini no dice cuántos quedan: se cuentan aquí, entre todas las cuentas, en
+// geminiUsage/{día}. Es aproximado: no ve lo que se use fuera de la app.
 
 const pacific = (options) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', ...options });
 /** Día de Google: el cupo se renueva a medianoche, hora del Pacífico. */
 const googleDay = () => pacific({ year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
-function todayUsage() {
-    const { day, used = {}, limits = {} } = state.geminiUsage || {};
-    return { day: googleDay(), used: day === googleDay() ? { ...used } : {}, limits: { ...limits } };
-}
+let usage = { day: '', used: null }; // used null: no se sabe
+let exhaustedDay = '';               // Google avisó de que se acabó el cupo de ese día
 
-function saveUsage(usage) {
-    state.geminiUsage = usage;
-    // updateDoc cambia el campo entero; setDoc con merge mezclaría los días
-    FB.updateDoc(FB.doc(FB.db, 'users', state.user.uid), { geminiUsage: usage })
-        .catch(err => console.warn('Gemini usage not saved:', err));
+const usageDoc = (day) => FB.doc(FB.db, 'geminiUsage', day);
+
+/** Lee lo que llevan gastado hoy todas las cuentas. */
+export async function loadUsage() {
+    const day = googleDay();
+    try {
+        const snap = await FB.getDocFromServer(usageDoc(day));
+        usage = { day, used: snap.data()?.used || 0 };
+    } catch (err) {
+        console.warn('Gemini usage not loaded:', err);
+        usage = { day, used: null };
+    }
 }
 
 function countUse(model) {
-    const usage = todayUsage();
-    usage.used[model] = (usage.used[model] || 0) + 1;
-    saveUsage(usage);
+    if (model !== MODELS[0]) return;
+    const day = googleDay();
+    if (usage.day !== day) usage = { day, used: null };
+    if (usage.used !== null) usage.used++;
+    FB.setDoc(usageDoc(day), { used: FB.increment(1) }, { merge: true })
+        .catch(err => console.warn('Gemini usage not saved:', err));
 }
 
-/** Google avisa de que se acabó el cupo del día: su dato vale más que la cuenta propia. */
-function markExhausted(model, detail) {
-    if (!/PerDay/i.test(detail)) return; // también hay un límite por minuto
-    const usage = todayUsage();
-    const real = Number(/"quotaValue":\s*"?(\d+)/.exec(detail)?.[1]);
-    if (real > 0) usage.limits[model] = real;
-    usage.used[model] = usage.limits[model] ?? DAILY_LIMITS[MODELS.indexOf(model)];
-    saveUsage(usage);
-}
-
-/** { best, basic, renews }: consultas que quedan hoy con cada modelo y hora local en que se renuevan. */
+/** { left, renews }: consultas que quedan hoy entre todos y hora local en que se renuevan. null: no se sabe. */
 export function remainingUses() {
-    const { used, limits } = todayUsage();
-    const [best, basic] = MODELS.map((m, i) => Math.max(0, (limits[m] ?? DAILY_LIMITS[i]) - (used[m] || 0)));
+    const day = googleDay();
+    const exhausted = exhaustedDay === day;
+    if (!exhausted && (usage.day !== day || usage.used === null)) return null;
     const now = new Date();
     const part = Object.fromEntries(pacific({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
         .formatToParts(now).map(p => [p.type, Number(p.value)]));
-    const renews = new Date(now.getTime() + (24 * 60 - part.hour * 60 - part.minute) * 60000);
-    return { best, basic, renews };
+    return {
+        left: exhausted ? 0 : Math.max(0, DAILY_LIMIT - usage.used),
+        renews: new Date(now.getTime() + (24 * 60 - part.hour * 60 - part.minute) * 60000)
+    };
 }
 
 // ---------- Consulta ----------
 
 const TIMED_OUT = 'timed out';
 
-async function request(path, key, body, signal) {
+async function request(path, body, signal) {
     const controller = new AbortController();
     const abort = () => controller.abort();
     const timer = setTimeout(abort, TIMEOUT);
     signal?.addEventListener('abort', abort);
     try {
         const res = await fetch(API + path, {
-            method: body ? 'POST' : 'GET',
-            headers: { 'x-goog-api-key': key, ...(body && { 'Content-Type': 'application/json' }) },
-            body: body && JSON.stringify(body),
+            method: 'POST',
+            headers: { 'x-goog-api-key': state.geminiKey, 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
             signal: controller.signal
         });
         const data = await res.json().catch(() => null);
@@ -142,14 +123,15 @@ async function ask(parts, signal) {
     for (const model of MODELS) {
         signal?.throwIfAborted(); // se canceló antes de enviarla: no se gasta
         try {
-            const data = await request(`/${model}:generateContent`, getKey(), body, signal);
+            const data = await request(`/${model}:generateContent`, body, signal);
             countUse(model);
             const answer = data.candidates?.[0]?.content?.parts || [];
             return answer.filter(p => !p.thought).map(p => p.text || '').join('');
         } catch (err) {
             // Google ya la había recibido: cuenta aunque no se espere la respuesta
             if (signal?.aborted || err.message.endsWith(TIMED_OUT)) countUse(model);
-            if (err.code === 'limit') markExhausted(model, err.message);
+            // También hay un límite por minuto, que no agota el día
+            if (err.code === 'limit' && model === MODELS[0] && /PerDay/i.test(err.message)) exhaustedDay = googleDay();
             if (!['limit', 'busy'].includes(err.code)) throw err;
             firstError ||= err;
         }
