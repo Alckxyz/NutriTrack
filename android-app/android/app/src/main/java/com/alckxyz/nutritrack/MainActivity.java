@@ -22,6 +22,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WorkoutNotifyPlugin.class);
         registerPlugin(NativeAuthPlugin.class);
         registerPlugin(AppUpdatePlugin.class);
+        registerPlugin(FileExportPlugin.class);
         super.onCreate(savedInstanceState);
         // Barras del sistema con los colores de NutriTrack. Estilo "dark" = iconos blancos
         // (hora, batería...) para que se lean sobre el verde oscuro.

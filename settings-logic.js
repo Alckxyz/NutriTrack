@@ -1,9 +1,11 @@
 import { dom } from './dom-elements.js';
-import { state, saveState } from './state.js';
+import { state, saveState, isUserDataReady } from './state.js';
 import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import * as GoalsLogic from './goals-logic.js';
 import * as FB from './firebase-config.js';
+import { exportJSON } from './native-bridge.js';
+import * as Transfer from './data-transfer.js';
 
 export function initSettingsUI(refreshUI) {
     dom.settingsBtn.onclick = () => {
@@ -43,107 +45,134 @@ export function initSettingsUI(refreshUI) {
 function setupImportExport(refreshUI) {
     let currentImportMode = '';
 
+    // Antes de que carguen los datos se exportaría un archivo vacío
+    const stillLoading = () => {
+        if (!state.user || (isUserDataReady() && state.foodList.length > 0)) return false;
+        Utils.showToast("⏳ Tus datos aún se están cargando");
+        return true;
+    };
+
     dom.exportDbBtn.onclick = () => {
         if (!state.user) {
             alert("Inicia sesión para exportar tus alimentos.");
             return;
         }
+        if (stillLoading()) return;
         const userFoods = state.foodList.filter(f => f.ownerId === state.user.uid);
-        Utils.downloadJSON(userFoods, 'nutritrack-food-list.json');
+        if (userFoods.length === 0) return Utils.showToast("No tienes alimentos para exportar");
+        exportJSON(Transfer.buildFoodExport(userFoods, state.foodConversions), 'nutritrack-food-list.json');
     };
 
     dom.exportPlanBtn.onclick = () => {
+        if (stillLoading()) return;
         if (state.mode === 'daily') {
-            Utils.downloadJSON({ dailyPlans: state.dailyPlans }, 'nutritrack-daily-plans.json');
+            const dailyPlans = Transfer.daysWithFood(state.dailyPlans);
+            if (Object.keys(dailyPlans).length === 0) return Utils.showToast("No tienes días con comidas para exportar");
+            exportJSON({ dailyPlans }, 'nutritrack-daily-plans.json');
         } else {
-            // Antes exportaba "state.meals", un campo antiguo que ya no se usa (salía vacío)
             const plan = state.standardPlans.find(p => p.id === state.currentStandardPlanId) || state.standardPlans[0];
-            Utils.downloadJSON({ planName: plan?.name || 'Plan', meals: plan?.meals || [] }, 'nutritrack-standard-plan.json');
+            if (!plan?.meals?.length) return Utils.showToast("Este plan no tiene comidas para exportar");
+            exportJSON({ planName: plan.name || 'Plan', meals: plan.meals }, 'nutritrack-standard-plan.json');
         }
     };
 
-    dom.importDbBtn.onclick = () => { currentImportMode = 'food-list'; dom.fileInput.multiple = false; dom.fileInput.click(); };
-    dom.importPlanBtn.onclick = () => { currentImportMode = 'plan-auto'; dom.fileInput.multiple = false; dom.fileInput.click(); };
+    const chooseFile = (mode) => {
+        if (stillLoading()) return;
+        currentImportMode = mode;
+        dom.fileInput.multiple = false;
+        dom.fileInput.click();
+    };
+    dom.importDbBtn.onclick = () => {
+        if (!state.user) return alert("Inicia sesión para importar alimentos.");
+        chooseFile('food-list');
+    };
+    dom.importPlanBtn.onclick = () => chooseFile('plan-auto');
 
     dom.fileInput.onchange = async (e) => {
-        const files = Array.from(e.target.files);
-        if (files.length === 0) return;
-
-        let successCount = 0;
-        for (const file of files) {
-            try {
-                const text = await file.text();
-                const data = JSON.parse(text);
-
-                if (currentImportMode === 'plan-auto') {
-                    // Un plan estándar importado se añade como plan nuevo (antes se
-                    // guardaba en un campo antiguo y no aparecía en pantalla)
-                    const importedMeals = Array.isArray(data) ? data : data.meals;
-                    if (data.dailyPlans) {
-                        state.dailyPlans = { ...state.dailyPlans, ...data.dailyPlans };
-                        state.mode = 'daily';
-                    } else if (Array.isArray(importedMeals) && importedMeals.length > 0 && 'items' in importedMeals[0]) {
-                        const newId = 'p_' + Date.now();
-                        state.standardPlans.push({
-                            id: newId,
-                            name: data.planName ? `${data.planName} (importado)` : 'Plan importado',
-                            meals: importedMeals
-                        });
-                        state.currentStandardPlanId = newId;
-                        state.mode = 'standard';
-                    } else {
-                        throw new Error('Formato de plan no reconocido');
-                    }
-                } else if (currentImportMode === 'food-list') {
-                    if (!state.user) {
-                        alert("Inicia sesión para importar alimentos.");
-                        return;
-                    }
-                    const list = Array.isArray(data) ? data : (data.foodList || []);
-                    for (const item of list) {
-                        if (!item.name) continue;
-                        const existing = state.foodList.find(f => f.name.toLowerCase() === item.name.toLowerCase() && f.ownerId === state.user.uid);
-                        const foodData = {
-                            name: item.name,
-                            brand: item.brand || '',
-                            baseAmount: parseFloat(item.baseAmount) || 100,
-                            protein: parseFloat(item.protein) || 0,
-                            carbs: parseFloat(item.carbs) || 0,
-                            fat: parseFloat(item.fat) || 0,
-                            fiber: parseFloat(item.fiber) || 0,
-                            defaultUnit: item.defaultUnit || 'g',
-                            vitamins: item.vitamins || {},
-                            minerals: item.minerals || {},
-                            updated_at: Date.now()
-                        };
-
-                        if (existing) {
-                            const foodRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', existing.id);
-                            await FB.updateDoc(foodRef, foodData).catch(async () => {
-                                const legacyRef = FB.doc(FB.db, 'foodList', existing.id);
-                                await FB.updateDoc(legacyRef, foodData);
-                            });
-                        } else {
-                            const foodCollection = FB.collection(FB.db, 'users', state.user.uid, 'foods');
-                            await FB.addDoc(foodCollection, { ...foodData, ownerId: state.user.uid, created_at: Date.now() });
-                        }
-                    }
-                }
-                successCount++;
-            } catch (err) {
-                console.error("Import error for file:", file.name, err);
-            }
-        }
-
-        if (successCount > 0) {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+            const data = JSON.parse(await file.text());
+            const message = currentImportMode === 'food-list'
+                ? await importFoods(data)
+                : await importPlan(data, refreshUI);
             dom.settingsModal.style.display = 'none';
-            saveState(refreshUI);
-            Utils.showToast("✅ Importación completada");
-        } else {
-            Utils.showToast("❌ No se pudo importar el archivo");
+            if (refreshUI) refreshUI();
+            Utils.showToast(message);
+        } catch (err) {
+            console.error("Import error for file:", file.name, err);
+            Utils.showToast("❌ " + (err instanceof Transfer.WrongFileError ? err.message : "No se pudo importar el archivo"));
+        } finally {
+            dom.fileInput.value = ''; // permite volver a elegir el mismo archivo
         }
-        dom.fileInput.value = '';
     };
+}
+
+/** Crea o actualiza los alimentos y recetas del archivo. Devuelve el mensaje final. */
+async function importFoods(data) {
+    const uid = state.user.uid;
+    const foodCollection = FB.collection(FB.db, 'users', uid, 'foods');
+    const plan = Transfer.planFoodImport(data, {
+        ownFoods: state.foodList.filter(f => f.ownerId === uid),
+        foodConversions: state.foodConversions,
+        uid,
+        newId: () => FB.doc(foodCollection).id
+    });
+
+    const results = await Promise.allSettled(plan.map(async ({ id, existing, data: food, conversions }) => {
+        const saved = { ...food, ownerName: state.displayName || '', updated_at: Date.now() };
+        if (!existing) {
+            await FB.setDoc(FB.doc(foodCollection, id), { ...saved, ownerId: uid, created_at: Date.now() });
+        } else {
+            const ref = existing.source === 'global' ? FB.doc(FB.db, 'foodList', id) : FB.doc(foodCollection, id);
+            await FB.updateDoc(ref, saved);
+        }
+        const convCol = FB.collection(FB.db, 'foodList', id, 'conversions');
+        await Promise.all(conversions.map(conv => conv.id
+            ? FB.updateDoc(FB.doc(convCol, conv.id), conv.data)
+            : FB.addDoc(convCol, { ...conv.data, ownerId: uid, createdAt: Date.now() })));
+    }));
+
+    const failed = results.filter(r => r.status === 'rejected');
+    failed.forEach(r => console.error("Import food failed", r.reason));
+    if (failed.length === plan.length) throw failed[0].reason;
+    return failed.length > 0
+        ? `⚠️ ${plan.length - failed.length} importados, ${failed.length} con error`
+        : `✅ ${plan.length} alimentos importados`;
+}
+
+/** Añade el plan estándar o los días del archivo. Devuelve el mensaje final. */
+async function importPlan(data, refreshUI) {
+    const plan = Transfer.readPlanFile(data);
+    if (plan.days) {
+        const days = { ...plan.days };
+        const conflicts = Transfer.conflictingDays(state.dailyPlans, days);
+        if (conflicts.length > 0) {
+            const replace = await Utils.confirmAction(
+                `${conflicts.length === 1 ? 'Un día del archivo ya tiene' : `${conflicts.length} días del archivo ya tienen`} comidas en tu cuenta. Si conservas las tuyas, solo se añadirán los demás días.`,
+                '¿Reemplazar tus comidas?',
+                { okText: 'Reemplazar', cancelText: 'Conservar las mías', isDanger: true });
+            if (!replace) conflicts.forEach(date => { delete days[date]; });
+        }
+        const count = Object.keys(days).length;
+        if (count === 0) return "No se ha cambiado ningún día";
+        state.dailyPlans = { ...state.dailyPlans, ...days };
+        state.mode = 'daily';
+        await saveState(refreshUI);
+        return `✅ ${count} ${count === 1 ? 'día importado' : 'días importados'}`;
+    }
+
+    // Un plan estándar importado se añade como plan nuevo
+    const newId = 'p_' + Date.now();
+    state.standardPlans.push({
+        id: newId,
+        name: plan.name ? `${plan.name} (importado)` : 'Plan importado',
+        meals: plan.meals
+    });
+    state.currentStandardPlanId = newId;
+    state.mode = 'standard';
+    await saveState(refreshUI);
+    return "✅ Plan importado";
 }
 
 export function shiftDate(days, refreshUI) {

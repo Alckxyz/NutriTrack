@@ -10,7 +10,8 @@ export function downloadJSON(data, filename) {
     a.href = url;
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(url);
+    // Algunos navegadores empiezan la descarga un poco después del clic
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 export function showToast(message) {

@@ -17,7 +17,8 @@ export const updateMergedFoodList = () => {
     const processFood = (food) => {
         if (!food || !food.name) return;
         const ownerKey = food.ownerId || food.source || 'system';
-        const key = `${food.name.trim().toLowerCase()}_${ownerKey}`;
+        // Con la marca: "Leche" de dos marcas son dos alimentos distintos
+        const key = `${food.name.trim().toLowerCase()}_${(food.brand || '').trim().toLowerCase()}_${ownerKey}`;
         
         const existing = uniqueFoods.get(key);
         if (!existing) {
@@ -35,7 +36,9 @@ export const updateMergedFoodList = () => {
     _rawFoods.users.forEach(f => processFood(f));
     _rawFoods.personal.forEach(f => processFood(f));
 
-    state.foodList = withLiveRecipes(Array.from(uniqueFoods.values()));
+    // El mismo alimento puede llegar por dos sitios y, un instante, con marcas distintas
+    const byId = new Map(Array.from(uniqueFoods.values(), f => [f.id, f]));
+    state.foodList = withLiveRecipes(Array.from(byId.values()));
     if (_refreshUICallback) _refreshUICallback();
 };
 

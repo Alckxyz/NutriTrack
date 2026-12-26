@@ -4,8 +4,10 @@
 // - WorkoutNotify: notificación con el ejercicio, la serie y un cronómetro en vivo,
 //   y la alarma de fin de descanso (suena aunque la app esté en segundo plano).
 // - NativeAuth: inicio de sesión con Google hecho por Android.
+// - FileExport: guarda un archivo exportado en Descargas y abre el menú de compartir.
 
 import { state } from './state.js';
+import { downloadJSON, showToast } from './utils.js';
 
 /** Client ID web de Google del proyecto Firebase (para el inicio de sesión nativo). */
 export const GOOGLE_WEB_CLIENT_ID = '952573144282-mk6tt3j55j5opfdaj6tf9171g7kp58ve.apps.googleusercontent.com';
@@ -158,4 +160,17 @@ export async function nativeGoogleSignIn() {
 export async function nativeGoogleSignOut() {
     const auth = plugin('NativeAuth');
     if (auth) await auth.signOut().catch(() => {});
+}
+
+/** Exporta datos a un archivo: descarga en el navegador; Descargas y compartir en Android. */
+export async function exportJSON(data, filename) {
+    if (!isNativeApp()) return downloadJSON(data, filename);
+    try {
+        // La app Android no recoge las descargas de la web: lo hace su propio plugin
+        const { saved } = await plugin('FileExport').exportText({ filename, text: JSON.stringify(data, null, 2) });
+        if (saved) showToast("✅ Guardado en Descargas");
+    } catch (err) {
+        console.error('FileExport failed', err);
+        showToast("❌ No se pudo exportar el archivo");
+    }
 }

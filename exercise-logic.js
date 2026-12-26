@@ -1,6 +1,9 @@
-import { state, saveState } from './state.js';
+import { state, saveState, isUserDataReady } from './state.js';
 import * as FB from './firebase-config.js';
 import * as Utils from './utils.js';
+import { exportJSON } from './native-bridge.js';
+import { pickConfig } from './exercise-library.js';
+import { buildRoutineExport, planRoutineImport, WrongFileError } from './data-transfer.js';
 import { initWorkoutLogic } from './workout-logic.js';
 import { initProgressionUI } from './progression-logic.js';
 
@@ -123,25 +126,16 @@ function initExerciseSettings(refreshUI) {
     if (exportBtn) {
         exportBtn.onclick = () => {
             if (!state.user) return alert("Inicia sesión para exportar.");
-            const exportData = state.routines.map(r => ({
-                name: r.name,
-                exercises: (r.exercises || []).map(ex => ({
-                    name: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight,
-                    minReps: ex.minReps ?? null, maxReps: ex.maxReps ?? null,
-                    weightUnit: ex.weightUnit || 'kg', weightPerPlate: ex.weightPerPlate ?? null,
-                    trackingMode: ex.trackingMode || 'reps', timeMode: ex.timeMode || 'single', prepTime: ex.prepTime ?? 10,
-                    stopDelay: ex.stopDelay ?? 3,
-                    partialRepsEnabled: !!ex.partialRepsEnabled,
-                    loadMode: ex.loadMode || 'external_total', loadMultiplier: ex.loadMultiplier || 1,
-                    restBetweenSets: ex.restBetweenSets, restBetweenExercises: ex.restBetweenExercises
-                }))
-            }));
-            Utils.downloadJSON(exportData, 'nutritrack-rutinas.json');
+            if (!isUserDataReady()) return Utils.showToast("⏳ Tus datos aún se están cargando");
+            if (state.routines.length === 0) return Utils.showToast("No tienes rutinas para exportar");
+            exportJSON(buildRoutineExport(state.routines, state.exercisePlans, pickConfig), 'nutritrack-rutinas.json');
         };
     }
 
     if (importBtn) {
         importBtn.onclick = () => {
+            if (!state.user) return alert("Inicia sesión para importar.");
+            if (!isUserDataReady()) return Utils.showToast("⏳ Tus datos aún se están cargando");
             const input = document.createElement('input');
             input.type = 'file';
             input.accept = '.json';
@@ -149,18 +143,13 @@ function initExerciseSettings(refreshUI) {
                 const file = e.target.files[0];
                 if (!file) return;
                 try {
-                    const text = await file.text();
-                    const data = JSON.parse(text);
-                    if (Array.isArray(data)) {
-                        for (const routineData of data) {
-                            await importRoutineWithExercises(routineData);
-                        }
-                        Utils.showToast("✅ Importación completada");
-                        modal.style.display = 'none';
-                    }
+                    const count = await importRoutines(JSON.parse(await file.text()));
+                    Utils.showToast(`✅ ${count} ${count === 1 ? 'rutina importada' : 'rutinas importadas'}`);
+                    modal.style.display = 'none';
+                    if (refreshUI) refreshUI();
                 } catch (err) {
                     console.error("Import failed", err);
-                    Utils.showToast("❌ No se pudo importar el archivo");
+                    Utils.showToast("❌ " + (err instanceof WrongFileError ? err.message : "No se pudo importar el archivo"));
                 }
             };
             input.click();
@@ -168,21 +157,29 @@ function initExerciseSettings(refreshUI) {
     }
 }
 
-async function importRoutineWithExercises(routineData) {
-    if (!state.user) return;
-    const colRef = FB.collection(FB.db, 'users', state.user.uid, 'routines');
-    const newRoutineDoc = await FB.addDoc(colRef, {
-        name: routineData.name || "Rutina Importada",
-        planId: state.currentExercisePlanId,
-        order: state.routines.reduce((max, r) => Math.max(max, r.order || 0), -1) + 1,
-        createdAt: FB.serverTimestamp()
+/** Crea las rutinas del archivo, cada una en su plan. Devuelve cuántas son. */
+async function importRoutines(data) {
+    const { newPlans, routines } = planRoutineImport(data, {
+        exercisePlans: state.exercisePlans,
+        currentPlanId: state.currentExercisePlanId,
+        pickConfig,
+        newPlanId: (index) => `ep_${Date.now()}_${index}`
     });
-    if (routineData.exercises && Array.isArray(routineData.exercises)) {
-        const exCol = FB.collection(FB.db, 'users', state.user.uid, 'routines', newRoutineDoc.id, 'exercises');
-        for (const ex of routineData.exercises) {
-            await FB.addDoc(exCol, {
-                ...ex, exerciseGroupId: Utils.uuidv4(), doneSeries: [], createdAt: FB.serverTimestamp()
-            });
-        }
+    if (newPlans.length > 0) {
+        state.exercisePlans.push(...newPlans);
+        await saveState();
     }
+
+    const colRef = FB.collection(FB.db, 'users', state.user.uid, 'routines');
+    const firstOrder = state.routines.reduce((max, r) => Math.max(max, r.order || 0), -1) + 1;
+    for (const [index, { exercises, ...routine }] of routines.entries()) {
+        const newRoutine = await FB.addDoc(colRef, {
+            ...routine, order: firstOrder + index, createdAt: FB.serverTimestamp()
+        });
+        const exCol = FB.collection(FB.db, 'users', state.user.uid, 'routines', newRoutine.id, 'exercises');
+        await Promise.all(exercises.map(ex => FB.addDoc(exCol, {
+            ...ex, exerciseGroupId: Utils.uuidv4(), doneSeries: [], createdAt: FB.serverTimestamp()
+        })));
+    }
+    return routines.length;
 }
