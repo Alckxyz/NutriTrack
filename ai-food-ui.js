@@ -8,6 +8,8 @@ import { getKey, setKey, checkKey, askFood, buildPrompt, readAnswer } from './ai
 const $ = (id) => document.getElementById(id);
 const isOpen = (modal) => modal.style.display === 'block';
 
+const SLOW_MS = 10000; // a partir de aquí se avisa de que sigue buscando
+
 let fillForm = null;
 let photo = null;
 let pending = null;          // consulta en marcha
@@ -48,6 +50,10 @@ export function initAiFood(callbacks) {
     $('ai-photo-remove').onclick = () => setPhoto(null);
     const consult = withAccount(fill);
     $('ai-food-form').onsubmit = (e) => { e.preventDefault(); consult(); };
+    $('ai-food-cancel').onclick = () => {
+        pending?.abort();
+        setStatus('ai-food-status', t('ai_cancelled')); // lo escrito y la foto se quedan
+    };
     $('ai-copy-prompt').onclick = copyPrompt;
     $('ai-paste-submit').onclick = fillFromPaste;
 
@@ -71,9 +77,8 @@ async function saveKey() {
     const key = $('ai-key-input').value.trim();
     // Una clave tiene solo estos caracteres: otra cosa es un texto pegado por error
     if (!/^[\w.-]{20,}$/.test(key)) return setStatus('ai-key-status', t('ai_error_key'));
-    const button = $('ai-key-save');
-    button.disabled = true;
-    setStatus('ai-key-status', t('ai_key_checking'));
+    setBusy('ai-key-save', true, 'ai_key_checking');
+    setStatus('ai-key-status', '');
     try {
         await checkKey(key);
         try {
@@ -90,7 +95,7 @@ async function saveKey() {
         console.warn('Gemini key check failed', err.code);
         setStatus('ai-key-status', errorText(err));
     } finally {
-        button.disabled = false;
+        setBusy('ai-key-save', false, 'ai_key_save');
     }
 }
 
@@ -121,9 +126,11 @@ async function fill() {
     if (!getKey()) return openKey(true);
 
     const request = pending = new AbortController();
-    const button = $('ai-food-submit');
-    button.disabled = true;
+    document.activeElement?.blur(); // en el celular, el teclado taparía el aviso
+    setBusy('ai-food-submit', true, 'ai_searching');
+    $('ai-food-cancel').classList.remove('hidden');
     setStatus('ai-food-status', t('ai_thinking'));
+    const slow = setTimeout(() => setStatus('ai-food-status', t('ai_slow')), SLOW_MS);
     try {
         const food = await askFood({ text, photo, signal: request.signal });
         if (request.signal.aborted) return;
@@ -133,8 +140,10 @@ async function fill() {
         console.warn('Gemini failed', err);
         setStatus('ai-food-status', errorText(err));
     } finally {
+        clearTimeout(slow);
         pending = null;
-        button.disabled = false;
+        setBusy('ai-food-submit', false, 'ai_submit');
+        $('ai-food-cancel').classList.add('hidden');
     }
 }
 
@@ -165,6 +174,14 @@ function fillFromPaste() {
         if (!err.code) throw err;
         setStatus('ai-paste-status', t(err.code === 'mismatch' ? 'paste_mismatch_msg' : 'paste_invalid_msg'));
     }
+}
+
+/** Botón con la ruedita de carga: se ve que está trabajando y no se puede tocar otra vez. */
+function setBusy(id, busy, textKey) {
+    const button = $(id);
+    button.disabled = busy;
+    button.classList.toggle('is-busy', busy);
+    button.textContent = t(textKey);
 }
 
 function setStatus(id, text) { $(id).textContent = text; }

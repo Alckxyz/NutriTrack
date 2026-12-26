@@ -109,6 +109,7 @@ export const settingsModals = `
                 </div>
                 <p id="ai-food-status" class="ai-status" role="status"></p>
                 <button type="submit" id="ai-food-submit" class="primary-btn" data-t="ai_submit">${t('ai_submit')}</button>
+                <button type="button" id="ai-food-cancel" class="secondary-btn hidden" data-t="ai_cancel">${t('ai_cancel')}</button>
             </form>
             <details class="ai-guide ai-other">
                 <summary data-t="ai_other_title">${t('ai_other_title')}</summary>
