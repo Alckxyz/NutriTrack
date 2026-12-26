@@ -2,6 +2,7 @@ import { state, fetchFoodConversions } from './state.js';
 import { t } from './i18n.js';
 import * as FB from './firebase-config.js';
 import { confirmAction, escapeHtml } from './utils.js';
+import { VITAMIN_NAMES, MINERAL_NAMES, findNutrient, canonicalNutrientName } from './nutrient-names.js';
 
 /**
  * Reference Daily Intake (RDI/RDA) for Adults.
@@ -36,17 +37,6 @@ export const NUTRIENT_RDA = {
     'Selenio': { male: 55, female: 55, unit: 'mcg' },
     'Yodo': { male: 150, female: 150, unit: 'mcg' } // antes decía 1500 para hombres (error)
 };
-
-export const VITAMIN_NAMES = [
-    'Vitamina A', 'Vitamina B1', 'Vitamina B2', 'Vitamina B3', 'Vitamina B5', 
-    'Vitamina B6', 'Vitamina B7', 'Vitamina B9', 'Ácido Fólico', 'Vitamina B12', 
-    'Vitamina C', 'Vitamina D', 'Vitamina E', 'Vitamina K'
-];
-
-export const MINERAL_NAMES = [
-    'Calcio', 'Hierro', 'Magnesio', 'Fósforo', 'Potasio', 'Sodio', 
-    'Zinc', 'Cobre', 'Manganeso', 'Selenio', 'Yodo'
-];
 
 const MICRONUTRIENT_UNITS = {
     'Vitamina A': 'mcg',
@@ -94,6 +84,8 @@ const MICRONUTRIENT_UNITS = {
 
 export function getNutrientUnit(name) {
     if (!name) return 'mg';
+    const known = findNutrient(name);
+    if (known) return known.unit;
     if (name.includes('(') && (name.includes('g') || name.includes('U'))) return ''; // Unit already in name
     
     // Check RDA table first for exact or partial match
@@ -106,6 +98,8 @@ export function getNutrientUnit(name) {
 }
 
 export function getNutrientRDA(name, sex = 'male', age = 30) {
+    // Los alimentos guardan "Vit A"; esta tabla usa "Vitamina A"
+    name = canonicalNutrientName(name).replace(/^Vit /, 'Vitamina ');
     const entry = NUTRIENT_RDA[name];
     if (!entry) return null;
 
@@ -135,10 +129,10 @@ export function updateNutrientSuggestions() {
     if (state.foodList) {
         state.foodList.forEach(food => {
             if (food && food.vitamins) {
-                Object.keys(food.vitamins).forEach(n => vitamins.add(n));
+                Object.keys(food.vitamins).forEach(n => vitamins.add(canonicalNutrientName(n)));
             }
             if (food && food.minerals) {
-                Object.keys(food.minerals).forEach(n => minerals.add(n));
+                Object.keys(food.minerals).forEach(n => minerals.add(canonicalNutrientName(n)));
             }
         });
     }
@@ -164,7 +158,7 @@ export function getDynamicNutrientsFromContainer(containerId) {
         const nameInput = row.querySelector('.nutrient-name');
         const valueInput = row.querySelector('.nutrient-value');
         if (!nameInput || !valueInput) return;
-        const name = nameInput.value.trim();
+        const name = canonicalNutrientName(nameInput.value);
         const value = parseFloat(valueInput.value);
         if (name && !isNaN(value)) {
             data[name] = value;
@@ -179,8 +173,8 @@ export function addNutrientRowToContainer(containerId, name = '', value = '', li
     const row = document.createElement('div');
     row.className = 'nutrient-input-row';
     row.innerHTML = `
-        <input type="text" placeholder="Nombre (ej. Vitamina B12)" value="${escapeHtml(name)}" required class="nutrient-name" ${listId ? `list="${listId}"` : ''}>
-        <input type="number" step="0.001" placeholder="Valor" value="${escapeHtml(value)}" required class="nutrient-value">
+        <input type="text" placeholder="Nombre (ej. Vit B12)" value="${escapeHtml(name)}" required class="nutrient-name" ${listId ? `list="${listId}"` : ''}>
+        <input type="number" step="any" placeholder="Valor" value="${escapeHtml(value)}" required class="nutrient-value">
         <button type="button" class="remove-row-btn">×</button>
     `;
     row.querySelector('.remove-row-btn').onclick = () => row.remove();

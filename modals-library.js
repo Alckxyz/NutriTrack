@@ -41,19 +41,19 @@ export const libraryModals = `
                 <div class="stats-form-grid">
                     <div class="form-group">
                         <label><span data-t="protein">${t('protein')}</span> (g)*</label>
-                        <input type="number" id="db-protein" step="0.1" required>
+                        <input type="number" id="db-protein" step="any" required>
                     </div>
                     <div class="form-group">
                         <label><span data-t="carbs">${t('carbs')}</span> (g)*</label>
-                        <input type="number" id="db-carbs" step="0.1" required>
+                        <input type="number" id="db-carbs" step="any" required>
                     </div>
                     <div class="form-group">
                         <label><span data-t="fat">${t('fat')}</span> (g)*</label>
-                        <input type="number" id="db-fat" step="0.1" required>
+                        <input type="number" id="db-fat" step="any" required>
                     </div>
                     <div class="form-group">
                         <label><span data-t="fiber">${t('fiber')}</span> (g)</label>
-                        <input type="number" id="db-fiber" step="0.1">
+                        <input type="number" id="db-fiber" step="any">
                     </div>
                 </div>
 

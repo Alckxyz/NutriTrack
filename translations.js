@@ -47,6 +47,8 @@ export const translations = {
         paste_success_msg: "Alimento creado",
         edit_success_msg: "Alimento editado",
         paste_error_msg: "Error al crear alimento",
+        paste_mismatch_msg: "Los valores no corresponden a la cantidad. Pide a la IA que los recalcule",
+        paste_invalid_msg: "Falta el nombre, proteína, carbohidratos o grasas",
         recipe_success_msg: "Receta creada",
         recipe_error_msg: "Error al crear receta",
         standard_title: "Plan Estándar",

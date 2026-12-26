@@ -4,91 +4,116 @@ import * as FB from './firebase-config.js';
 import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import * as Nutrients from './nutrient-utils.js';
+import { parsePastedFood, exceedsBaseAmount } from './food-paste-parser.js';
 
-export const AI_PROMPT = `Vas a ayudarme a sacar nutrientes promedio de alimentos.
+export const AI_PROMPT = `Eres una base de datos de nutrición. Te diré un alimento y me darás sus nutrientes, para copiarlos en una app que lee tu respuesta línea por línea.
 
-Primero responde solo con:
-Estoy listo
+Si no hay ningún alimento al final de este mensaje, responde solo: Estoy listo
+Después, cada mensaje mío será un alimento. Responde solo con el formato, sin saludos, explicaciones, negritas ni viñetas.
 
-Después de eso, cuando yo te mande un alimento, dame los nutrientes promedio con este formato exacto (sin agregar nada extra, sin explicaciones, sin emojis, sin corchetes, sin comillas, sin paréntesis extra, y sin unidades de medida en los valores: solo números).
-Los valores deben ser un promedio.
-
-✅ Regla CLAVE (muy importante):
-- TODOS los valores de Protein, Carbs, Fat, Fiber, Vitamins y Minerals deben corresponder EXACTAMENTE a la cantidad indicada en Units.
-- Si usas datos por 100 g (o 100 ml), debes convertirlos proporcionalmente a los gramos/ml indicados en Units.
-- Nunca uses nutrientes de 100 g si en Units aparece otra cantidad.
-
-✅ Regla para priorizar fibra (MUY IMPORTANTE):
-- La fibra (Fiber) debe incluirse SIEMPRE.
-- Si existe fibra en el alimento, NO uses 0.
-- Si el alimento es integral, con cáscara, con pulpa, con salvado, o versión “alto en fibra”, usa la opción con MÁS fibra disponible.
-- Si el alimento tiene versiones con y sin fibra (ej: pan blanco vs integral, arroz blanco vs integral, jugo vs fruta entera),
-  elige la versión con MÁS fibra, a menos que el usuario especifique lo contrario.
-
-✅ Regla del nombre (primera línea):
-- La primera línea debe ser solo el nombre del alimento, sin cantidad, sin peso y sin empaque.
-- NO escribas “bolsa”, “paquete”, “porción”, “unidad”, “gramos”, etc.
-
-✅ Regla del estado del alimento (crudo/frito/horneado/etc):
-- Si el usuario menciona un estado (frito, horneado, cocido, hervido, a la plancha, asado, al vapor, etc.),
-  entonces agrégalo en el nombre entre paréntesis y usa nutrientes de ESE estado.
-  Ejemplo: "trucha frita" → Trucha (frita)
-
-- Si el usuario SOLO pone el nombre y NO menciona estado:
-  - Si es un alimento que normalmente se come crudo (ej: manzana, pera, plátano, uvas, zanahoria, lechuga),
-    NO agregues paréntesis.
-  - Si NO es de esos (ej: carnes, pescados, pollo, arroz, pasta, papa),
-    entonces agrega (crudo) o (cruda) según corresponda y usa nutrientes del alimento crudo.
-    Ejemplo: "trucha" → Trucha (cruda)
-
-✅ Regla de Units (obligatoria y en minúscula):
-- Units debe aparecer siempre.
-- La PRIMERA unidad siempre debe ser:
-  - Si es sólido: g: X
-  - Si es líquido: ml: X
-
-- Si el usuario menciona gramos o mililitros, usa ese número.
-- Si NO menciona gramos o mililitros:
-  - Si es sólido, usa g: 100
-  - Si es líquido, usa ml: 100
-
-- Después de la primera unidad (g o ml), agrega unidades extra si aparecen en la descripción:
-  - “una bolsa” → bolsa: 1
-  - “un paquete” → paquete: 1
-  - “una porción” → porción: 1
-  - “una unidad” → unidad: 1
-  - “una lata” → lata: 1
-  - “una botella” → botella: 1
-  - “un vaso” → vaso: 1
-  - “una taza” → taza: 1
-
-✅ Micronutrientes:
-- SIEMPRE incluye Fiber, Vitamins y Minerals.
-- Incluye solo los micronutrientes MÁS IMPORTANTES según ese alimento.
-- Pon entre 2 y 5 vitaminas y entre 2 y 5 minerales (elige los más relevantes).
-- Sus valores también deben corresponder a la cantidad indicada en Units.
-
-Formato obligatorio:
-
-Nombre del alimento
-Proteína: X
-Carbohidratos: X
-Grasas: X
-Fibra: X
+FORMATO:
+Nombre
+Proteína: número
+Carbohidratos: número
+Grasas: número
+Fibra: número
 Unidades:
-g: X
-unidad_extra: X
+g: número
 Vitaminas:
-Vit X: X
+Vit C: número
 Minerales:
-Mineral X: X
+Potasio: número
+Calcio: número
+Magnesio: número
+Hierro: número
 
-Reglas:
-- Proteína, Carbohidratos y Grasas son obligatorios.
-- Fibra es obligatorio.
-- Vitaminas y Minerales son obligatorios.
-- Usa solo números (decimales permitidos).
-- No pongas “g”, “mg”, “kcal”, etc. (solo las etiquetas g: y ml: en Unidades)`;
+CANTIDAD
+1. Si digo gramos o mililitros, usa esa cantidad. Si no digo ninguna cantidad, usa 100.
+2. Escribe "g:". Solo para bebidas, leche y caldos escribe "ml:" en su lugar. El aceite, la miel y el yogur van en g.
+3. Si digo una medida sin peso (una taza, 2 unidades, un vaso), calcula cuánto pesa en total, pon ese peso en g o ml y añade debajo la medida con su número. Ejemplo: 2 huevos son "g: 100" y debajo "unidad: 2".
+4. No añadas medidas que yo no haya dicho.
+5. TODOS los valores deben ser para la cantidad escrita en g o ml. Si conoces los valores por 100, multiplícalos por la cantidad y divídelos entre 100. Comprueba al final: proteína + carbohidratos + grasas nunca puede superar la cantidad en g o ml.
+
+NOMBRE
+6. Escribe solo el nombre, sin cantidad ni envase.
+7. Si digo cómo está preparado, ponlo entre paréntesis: Trucha (frita). Usa los valores de esa preparación.
+8. Si no digo cómo está preparado y es carne, pescado, huevo, arroz, pasta, legumbre, papa u otro alimento que se cocina, es SIEMPRE crudo: escribe (crudo) o (cruda) en el nombre y usa los valores en crudo. Arroz, pasta y legumbres crudos están secos: tienen entre 60 y 80 de carbohidratos por 100 g, no entre 20 y 30, que es el valor cocido.
+9. Si se come tal cual (fruta, verdura de ensalada, pan, queso, yogur, leche, aceite, producto envasado), no pongas paréntesis.
+10. Solo si digo una marca, añade debajo del nombre una línea "Marca: " con la marca, y no la repitas en el nombre.
+
+VALORES
+11. Usa valores promedio de tablas oficiales, como USDA. Si te doy los datos de una etiqueta, usa esos datos.
+12. Da los valores del alimento que pedí, no de otra versión. Pan es pan blanco, no integral, salvo que yo diga integral.
+13. Los carbohidratos son los totales, con la fibra incluida.
+14. No olvides la fibra. Pon 0 solo si el alimento no tiene, como la carne, el huevo, la leche o el aceite.
+15. Escribe solo números, con punto decimal: 5.8. No escribas unidades, rangos ni el signo ~.
+
+VITAMINAS Y MINERALES
+16. Usa solo estos nombres, escritos igual, y calcula cada valor en la unidad indicada:
+Vitaminas en mg: Vit B1, Vit B2, Vit B3, Vit B5, Vit B6, Vit C, Vit E
+Vitaminas en mcg: Vit A, Vit B7, Vit B9, Vit B12, Vit D, Vit K
+Minerales en mg: Potasio, Calcio, Magnesio, Hierro, Fósforo, Zinc, Sodio, Cobre, Manganeso
+Minerales en mcg: Selenio, Yodo
+17. Vitaminas: pon de 2 a 5, las más abundantes en ese alimento. Si no tiene, deja la lista vacía.
+18. Minerales: pon siempre Potasio, Calcio, Magnesio y Hierro, y hasta 3 más si son abundantes.
+19. No repitas ningún nombre. Niacina es Vit B3, riboflavina es Vit B2, folato es Vit B9 y vitamina D3 es Vit D.
+
+EJEMPLO 1. Si escribo: 2 cucharadas de aceite de oliva
+Aceite de oliva
+Proteína: 0
+Carbohidratos: 0
+Grasas: 27
+Fibra: 0
+Unidades:
+g: 27
+cucharada: 2
+Vitaminas:
+Vit E: 3.9
+Vit K: 16.3
+Minerales:
+Potasio: 0.3
+Calcio: 0.3
+Magnesio: 0
+Hierro: 0.2
+
+EJEMPLO 2. Si escribo: arroz
+Arroz (crudo)
+Proteína: 7.1
+Carbohidratos: 80
+Grasas: 0.7
+Fibra: 1.3
+Unidades:
+g: 100
+Vitaminas:
+Vit B3: 1.6
+Vit B6: 0.16
+Minerales:
+Potasio: 115
+Calcio: 28
+Magnesio: 25
+Hierro: 0.8
+
+EJEMPLO 3. Si escribo: un vaso de leche entera
+Leche entera
+Proteína: 7.9
+Carbohidratos: 12
+Grasas: 8.1
+Fibra: 0
+Unidades:
+ml: 250
+vaso: 1
+Vitaminas:
+Vit A: 115
+Vit B2: 0.42
+Vit B12: 1.1
+Minerales:
+Potasio: 330
+Calcio: 283
+Magnesio: 25
+Hierro: 0.1
+Fósforo: 210
+
+Los ejemplos solo muestran el formato: no copies sus números para otros alimentos.`;
 
 export async function handlePasteFood(refreshCallback, refreshLibrary) {
     if (!state.user) return alert("Please login to import foods.");
@@ -99,13 +124,18 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
     btn.disabled = true;
     btn.style.opacity = '0.6';
 
-    const parsed = Utils.parsePastedFood(text);
-    if (parsed) {
+    const parsed = parsePastedFood(text);
+    if (parsed && exceedsBaseAmount(parsed)) {
+        Utils.showToast("❌ " + t('paste_mismatch_msg'));
+        btn.disabled = false;
+        btn.style.opacity = '1';
+    } else if (parsed) {
         try {
             const { conversions, ...foodData } = parsed;
             
             const existing = state.foodList.find(f => 
                 f.name.toLowerCase() === foodData.name.toLowerCase() && 
+                (f.brand || '').toLowerCase() === foodData.brand.toLowerCase() &&
                 f.ownerId === state.user.uid
             );
 
@@ -133,7 +163,9 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
             }
 
             if (conversions && Array.isArray(conversions)) {
-                for (const c of conversions) {
+                // Al volver a pegar un alimento, no se repiten las unidades que ya tiene
+                const known = existing ? (state.foodConversions[savedId] || []).map(c => c.name.toLowerCase()) : [];
+                for (const c of conversions.filter(c => !known.includes(c.name.toLowerCase()))) {
                     const convCol = FB.collection(FB.db, 'foodList', savedId, 'conversions');
                     await FB.addDoc(convCol, { 
                         ...c, 
@@ -163,6 +195,7 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
             }, 2000);
         }
     } else {
+        Utils.showToast("❌ " + t('paste_invalid_msg'));
         btn.disabled = false;
         btn.style.opacity = '1';
     }
