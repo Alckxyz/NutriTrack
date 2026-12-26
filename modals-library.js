@@ -14,7 +14,6 @@ export const libraryModals = `
             <p id="db-source-note" class="db-source-note hidden"></p>
             <form id="new-food-form">
                 <input type="hidden" id="db-edit-id">
-                <input type="hidden" id="db-barcode">
                 <div class="stats-form-grid">
                     <div class="form-group">
                         <label data-t="name_label">${t('name_label')}</label>
@@ -24,6 +23,10 @@ export const libraryModals = `
                         <label data-t="brand_label">${t('brand_label')}</label>
                         <input type="text" id="db-brand">
                     </div>
+                </div>
+                <div class="form-group">
+                    <label for="db-barcode" data-t="barcode_label">${t('barcode_label')}</label>
+                    <input type="text" id="db-barcode" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="7501234567893">
                 </div>
                 <div class="stats-form-grid">
                     <div class="form-group">

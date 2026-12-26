@@ -4,6 +4,7 @@ import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import { dom } from './dom-elements.js';
 import * as Nutrients from './nutrient-utils.js';
+import { isValidBarcode } from './barcode.js';
 
 export async function deleteFromDatabase(foodId, refreshLibrary, refreshCallback) {
     if (!state.user) return alert("Please login to manage the food list.");
@@ -45,6 +46,13 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
     
     if (!state.user) return alert("Please login to save foods.");
 
+    const barcodeInput = document.getElementById('db-barcode');
+    const barcode = barcodeInput.value.replace(/\D/g, '');
+    if (barcodeInput.value.trim() && !isValidBarcode(barcode)) {
+        barcodeInput.focus();
+        return Utils.showToast('❌ ' + t('scan_bad_code'));
+    }
+
     btn.disabled = true;
     btn.style.opacity = '0.7';
 
@@ -63,8 +71,8 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
             updated_at: FB.serverTimestamp()
         };
 
-        const barcodeInput = document.getElementById('db-barcode');
-        if (barcodeInput.value) foodData.barcode = barcodeInput.value;
+        if (barcode) foodData.barcode = barcode;
+        else if (editId) foodData.barcode = FB.deleteField(); // se borró del formulario
 
         const conversions = Nutrients.getConversionsFromContainer('db-conversions-container');
 
@@ -126,6 +134,7 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
         } else {
             dom.newFoodForm.reset();
             barcodeInput.value = '';
+            delete barcodeInput.dataset.own;
             document.getElementById('db-source-note').classList.add('hidden');
             dom.dbBaseAmount.value = 100;
             const unitInput = document.getElementById('db-default-unit');

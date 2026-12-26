@@ -12,6 +12,7 @@ export function initDatabaseUI(refreshUI) {
     dom.openDbModalBtn.onclick = () => openDbModalForAdd();
     dom.newFoodForm.onsubmit = (e) => handleNewFoodSubmit(e, refreshLibrary, refreshUI);
 
+    barcodeInput().oninput = (e) => { e.target.dataset.own = '1'; };
     initExternalFoods({ fillForm: openDbModalWithData, showOwn: showInLibrary });
 
     dom.pasteFoodBtn.onclick = () => {
@@ -60,6 +61,8 @@ export function initDatabaseUI(refreshUI) {
     }
 }
 
+const barcodeInput = () => document.getElementById('db-barcode');
+
 function openLibrary(search = '') {
     dom.libraryModal.style.display = 'block';
     dom.librarySearchInput.value = search;
@@ -81,6 +84,8 @@ function setSourceNote(text) {
 
 /** Abre "Añadir alimento" con los datos de una base externa, para revisarlos y guardarlos como propios. */
 export function openDbModalWithData(food) {
+    // Un código escaneado o escrito se conserva al buscar después los nutrientes en otra base
+    const typed = barcodeInput().dataset.own ? barcodeInput().value : '';
     openDbModalForAdd();
     dom.dbName.value = food.name;
     dom.dbBrand.value = food.brand;
@@ -91,15 +96,18 @@ export function openDbModalWithData(food) {
     }
     Object.entries(food.vitamins).forEach(([n, v]) => Nutrients.addNutrientRowToContainer('db-vitamins-container', n, v, 'vitamin-suggestions'));
     Object.entries(food.minerals).forEach(([n, v]) => Nutrients.addNutrientRowToContainer('db-minerals-container', n, v, 'mineral-suggestions'));
-    document.getElementById('db-barcode').value = food.barcode || '';
-    setSourceNote(t('external_note_' + food.origin));
+    barcodeInput().value = (food.scanned ? '' : typed) || food.barcode || '';
+    if (food.scanned || typed) barcodeInput().dataset.own = '1';
+    setSourceNote(t('external_note_' + food.origin).replace('{code}', food.barcode));
 }
 
 export function openDbModalForAdd() {
     const dbModalTitleEl = document.getElementById('db-modal-title');
     if (dbModalTitleEl) dbModalTitleEl.textContent = t('db_modal_title_add');
     document.getElementById('db-sources').classList.remove('hidden');
-    document.getElementById('db-barcode').value = '';
+    barcodeInput().value = '';
+    delete barcodeInput().dataset.own;
+    barcodeInput().disabled = false;
     setSourceNote('');
     if (dom.dbToRecipeBtn) dom.dbToRecipeBtn.classList.add('hidden');
     dom.dbSaveBtn.textContent = t('save_to_list');
@@ -137,7 +145,8 @@ export async function openDbModalForEdit(foodId) {
     const dbModalTitleEl = document.getElementById('db-modal-title');
     if (dbModalTitleEl) dbModalTitleEl.textContent = isOwner ? t('db_modal_title_edit') : t('conversions_title');
     document.getElementById('db-sources').classList.add('hidden');
-    document.getElementById('db-barcode').value = food.barcode || '';
+    barcodeInput().value = food.barcode || '';
+    barcodeInput().disabled = !isOwner;
     setSourceNote('');
     
     if (dom.dbToRecipeBtn) {

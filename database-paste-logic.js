@@ -1,3 +1,4 @@
+import { isValidBarcode } from './barcode.js';
 import { state } from './state.js';
 import { dom } from './dom-elements.js';
 import * as FB from './firebase-config.js';
@@ -132,6 +133,11 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
     } else if (parsed) {
         try {
             const { conversions, ...foodData } = parsed;
+
+            // El código escaneado o escrito en el formulario se guarda con el alimento pegado
+            const barcodeInput = document.getElementById('db-barcode');
+            const barcode = barcodeInput.dataset.own ? barcodeInput.value.replace(/\D/g, '') : '';
+            if (isValidBarcode(barcode)) foodData.barcode = barcode;
             
             const existing = state.foodList.find(f => 
                 f.name.toLowerCase() === foodData.name.toLowerCase() && 
@@ -178,6 +184,8 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
             
             Utils.showToast("✅ " + t('paste_success_msg'));
             dom.pasteArea.value = '';
+            barcodeInput.value = '';
+            delete barcodeInput.dataset.own;
             
             setTimeout(() => {
                 if (refreshLibrary) refreshLibrary();

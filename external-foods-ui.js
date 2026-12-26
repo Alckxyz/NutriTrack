@@ -215,7 +215,7 @@ async function lookUp(code) {
         if (!isOpen(modal)) return; // se cerró mientras se consultaba
         modal.style.display = 'none';
         // Si no está, el código se guarda igual: el próximo que lo escanee ya lo encontrará
-        fillForm(food || { name: '', brand: '', unit: 'g', vitamins: {}, minerals: {}, barcode: code, origin: 'none' });
+        fillForm({ ...(food || { name: '', brand: '', unit: 'g', vitamins: {}, minerals: {}, barcode: code, origin: 'none' }), scanned: true });
         if (!food) showToast(t('scan_not_found'));
         else if (!hasMacros(food)) showToast(t('scan_incomplete'));
     } catch (err) {
