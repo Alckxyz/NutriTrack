@@ -1,0 +1,124 @@
+// Ventanas de "Rellenar con IA" y de la clave de Gemini (también se abre desde Ajustes).
+
+import { t } from './i18n.js';
+import { showToast } from './utils.js';
+import { getKey, setKey, checkKey, askFood } from './ai-food.js';
+
+const $ = (id) => document.getElementById(id);
+const isOpen = (modal) => modal.style.display === 'block';
+
+let fillForm = null;
+let photo = null;
+let pending = null;          // consulta en marcha
+let continueToFood = false;  // la clave se pidió al ir a rellenar un alimento
+
+export function initAiFood(callbacks) {
+    ({ fillForm } = callbacks);
+
+    $('ai-food-btn').onclick = () => (getKey() ? openFood() : openKey(true));
+    $('ai-settings-btn').onclick = () => openKey(false);
+
+    $('ai-key-form').onsubmit = (e) => { e.preventDefault(); saveKey(); };
+    $('ai-key-delete').onclick = () => {
+        setKey('');
+        $('ai-key-modal').style.display = 'none';
+        showToast('✅ ' + t('ai_key_deleted'));
+    };
+
+    $('ai-camera-btn').onclick = () => $('ai-camera-input').click();
+    $('ai-gallery-btn').onclick = () => $('ai-gallery-input').click();
+    for (const id of ['ai-camera-input', 'ai-gallery-input']) {
+        $(id).onchange = (e) => {
+            if (e.target.files[0]) setPhoto(e.target.files[0]);
+            e.target.value = ''; // para poder elegir otra vez la misma foto
+        };
+    }
+    $('ai-photo-remove').onclick = () => setPhoto(null);
+    $('ai-food-form').onsubmit = (e) => { e.preventDefault(); fill(); };
+
+    // Cerrar la ventana de cualquier forma cancela la consulta
+    const modal = $('ai-food-modal');
+    new MutationObserver(() => { if (!isOpen(modal)) pending?.abort(); }).observe(modal, { attributes: true, attributeFilter: ['style'] });
+}
+
+// ---------- Clave ----------
+
+function openKey(thenFood) {
+    continueToFood = thenFood;
+    $('ai-key-input').value = '';
+    $('ai-key-delete').classList.toggle('hidden', !getKey());
+    setStatus('ai-key-status', getKey() ? t('ai_key_saved_here') : '');
+    $('ai-key-modal').style.display = 'block';
+}
+
+async function saveKey() {
+    const key = $('ai-key-input').value.trim();
+    // Una clave tiene solo estos caracteres: otra cosa es un texto pegado por error
+    if (!/^[\w.-]{20,}$/.test(key)) return setStatus('ai-key-status', t('ai_error_key'));
+    const button = $('ai-key-save');
+    button.disabled = true;
+    setStatus('ai-key-status', t('ai_key_checking'));
+    try {
+        await checkKey(key);
+        setKey(key);
+        showToast('✅ ' + t('ai_key_saved'));
+        if (!isOpen($('ai-key-modal'))) return;
+        $('ai-key-modal').style.display = 'none';
+        if (continueToFood) openFood();
+    } catch (err) {
+        console.warn('Gemini key check failed', err.code);
+        setStatus('ai-key-status', errorText(err));
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// ---------- Rellenar ----------
+
+function openFood() {
+    // Lo que ya esté escrito en el formulario sirve de pregunta
+    $('ai-food-text').value = [$('db-name').value, $('db-brand').value].map(s => s.trim()).filter(Boolean).join(' ');
+    setPhoto(null);
+    setStatus('ai-food-status', '');
+    $('ai-food-modal').style.display = 'block';
+}
+
+function setPhoto(file) {
+    URL.revokeObjectURL($('ai-photo-preview').src);
+    photo = file;
+    $('ai-photo').classList.toggle('hidden', !file);
+    if (file) $('ai-photo-preview').src = URL.createObjectURL(file);
+    else $('ai-photo-preview').removeAttribute('src');
+}
+
+async function fill() {
+    if (pending) return;
+    const text = $('ai-food-text').value.trim();
+    if (!text && !photo) return setStatus('ai-food-status', t('ai_need_input'));
+
+    const request = pending = new AbortController();
+    const button = $('ai-food-submit');
+    button.disabled = true;
+    setStatus('ai-food-status', t('ai_thinking'));
+    try {
+        const food = await askFood({ text, photo, signal: request.signal });
+        if (request.signal.aborted) return;
+        food.brand ||= $('db-brand').value.trim();
+        $('ai-food-modal').style.display = 'none';
+        fillForm(food);
+    } catch (err) {
+        if (request.signal.aborted) return;
+        console.warn('Gemini failed', err);
+        setStatus('ai-food-status', errorText(err));
+    } finally {
+        pending = null;
+        button.disabled = false;
+    }
+}
+
+function setStatus(id, text) { $(id).textContent = text; }
+
+function errorText(err) {
+    const known = ['key', 'limit', 'busy', 'offline', 'unreadable', 'mismatch', 'photo'];
+    return t('ai_error_' + (known.includes(err.code) ? err.code : 'failed'));
+}

@@ -50,6 +50,13 @@
         </provider>
     </application>
 
+    <!-- Sin esto, Android 11 o más nuevo no deja ver la app de cámara para "Tomar foto" -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

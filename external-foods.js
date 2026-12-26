@@ -184,10 +184,16 @@ async function getJSON(url, signal) {
 
 /** Busca productos envasados por nombre o marca. Solo devuelve los que tienen proteína, carbohidratos y grasas. */
 export async function searchOff(query, signal, limit = 20) {
-    // Sin los signos que el buscador entiende como órdenes
-    const q = query.replace(/[^\p{L}\p{N}%.,' -]/gu, ' ').trim();
-    if (!q) return [];
-    const params = new URLSearchParams({ q, page_size: '50', fields: OFF_FIELDS });
+    // Solo letras y números (los signos son órdenes para el buscador) y en minúsculas (también "AND")
+    const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w && !SKIP.has(w));
+    if (!words.length) return [];
+    // Cada palabra puede estar en el nombre o en la marca, que se guarda como "xx:el-ceibo"
+    const q = words.map(w => {
+        const brand = normalizeString(w);
+        return `(${w} OR brands:*${brand} OR brands:*${brand}-*)`;
+    }).join(' AND ');
+    // Sin "langs" solo mira los nombres en inglés
+    const params = new URLSearchParams({ q, langs: 'es,en', page_size: '50', fields: OFF_FIELDS });
     const data = await getJSON(`${OFF_SEARCH}?${params}`, signal);
     return (data.hits || []).map(offToFood).filter(f => f.name && hasMacros(f)).slice(0, limit);
 }

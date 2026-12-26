@@ -9,6 +9,7 @@ export const libraryModals = `
             <div id="db-sources" class="db-sources">
                 <button type="button" id="external-search-btn" class="secondary-btn" data-t="external_search_btn">${t('external_search_btn')}</button>
                 <button type="button" id="scan-barcode-btn" class="secondary-btn" data-t="external_scan_btn">${t('external_scan_btn')}</button>
+                <button type="button" id="ai-food-btn" class="secondary-btn" data-t="ai_fill_btn">${t('ai_fill_btn')}</button>
                 <button type="button" id="paste-food-btn" class="secondary-btn" data-t="paste_food">${t('paste_food')}</button>
             </div>
             <p id="db-source-note" class="db-source-note hidden"></p>
@@ -26,7 +27,10 @@ export const libraryModals = `
                 </div>
                 <div class="form-group">
                     <label for="db-barcode" data-t="barcode_label">${t('barcode_label')}</label>
-                    <input type="text" id="db-barcode" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="7501234567893">
+                    <div class="scan-code-row">
+                        <input type="text" id="db-barcode" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="7501234567893">
+                        <button type="button" id="db-barcode-scan" class="secondary-btn" title="${t('scan_title')}" aria-label="${t('scan_title')}">📷</button>
+                    </div>
                 </div>
                 <div class="stats-form-grid">
                     <div class="form-group">

@@ -7,6 +7,7 @@ import * as RecipesLogic from './recipes-logic.js';
 import { handleNewFoodSubmit, deleteFromDatabase } from './database-actions.js';
 import { handlePasteFood, AI_PROMPT } from './database-paste-logic.js';
 import { initExternalFoods } from './external-foods-ui.js';
+import { initAiFood } from './ai-food-ui.js';
 
 export function initDatabaseUI(refreshUI) {
     dom.openDbModalBtn.onclick = () => openDbModalForAdd();
@@ -14,6 +15,7 @@ export function initDatabaseUI(refreshUI) {
 
     barcodeInput().oninput = (e) => { e.target.dataset.own = '1'; };
     initExternalFoods({ fillForm: openDbModalWithData, showOwn: showInLibrary });
+    initAiFood({ fillForm: openDbModalWithData });
 
     dom.pasteFoodBtn.onclick = () => {
         dom.pasteArea.value = '';
@@ -63,6 +65,11 @@ export function initDatabaseUI(refreshUI) {
 
 const barcodeInput = () => document.getElementById('db-barcode');
 
+function setBarcodeEnabled(enabled) {
+    barcodeInput().disabled = !enabled;
+    document.getElementById('db-barcode-scan').classList.toggle('hidden', !enabled);
+}
+
 function openLibrary(search = '') {
     dom.libraryModal.style.display = 'block';
     dom.librarySearchInput.value = search;
@@ -82,7 +89,7 @@ function setSourceNote(text) {
     note.classList.toggle('hidden', !text);
 }
 
-/** Abre "Añadir alimento" con los datos de una base externa, para revisarlos y guardarlos como propios. */
+/** Abre "Añadir alimento" con los datos de una base externa o de la IA, para revisarlos y guardarlos como propios. */
 export function openDbModalWithData(food) {
     // Un código escaneado o escrito se conserva al buscar después los nutrientes en otra base
     const typed = barcodeInput().dataset.own ? barcodeInput().value : '';
@@ -90,6 +97,8 @@ export function openDbModalWithData(food) {
     dom.dbName.value = food.name;
     dom.dbBrand.value = food.brand;
     document.getElementById('db-default-unit').value = food.unit;
+    if (food.baseAmount) dom.dbBaseAmount.value = food.baseAmount;
+    (food.conversions || []).forEach(c => Nutrients.addConversionRow('db-conversions-container', c.name, c.originalQty, c.totalWeight));
     // Lo que la base no sabe queda vacío, para que se note y se rellene a mano
     for (const [input, value] of [[dom.dbProtein, food.protein], [dom.dbCarbs, food.carbs], [dom.dbFat, food.fat], [dom.dbFiber, food.fiber]]) {
         input.value = value ?? '';
@@ -107,7 +116,7 @@ export function openDbModalForAdd() {
     document.getElementById('db-sources').classList.remove('hidden');
     barcodeInput().value = '';
     delete barcodeInput().dataset.own;
-    barcodeInput().disabled = false;
+    setBarcodeEnabled(true);
     setSourceNote('');
     if (dom.dbToRecipeBtn) dom.dbToRecipeBtn.classList.add('hidden');
     dom.dbSaveBtn.textContent = t('save_to_list');
@@ -146,7 +155,7 @@ export async function openDbModalForEdit(foodId) {
     if (dbModalTitleEl) dbModalTitleEl.textContent = isOwner ? t('db_modal_title_edit') : t('conversions_title');
     document.getElementById('db-sources').classList.add('hidden');
     barcodeInput().value = food.barcode || '';
-    barcodeInput().disabled = !isOwner;
+    setBarcodeEnabled(isOwner);
     setSourceNote('');
     
     if (dom.dbToRecipeBtn) {

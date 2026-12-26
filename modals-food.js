@@ -104,7 +104,7 @@ Potasio: 56</pre>
                 <label for="scan-code-input" data-t="scan_manual">${t('scan_manual')}</label>
                 <div class="scan-code-row">
                     <input type="text" id="scan-code-input" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="7501234567893">
-                    <button type="submit" class="primary-btn" data-t="scan_find">${t('scan_find')}</button>
+                    <button type="submit" id="scan-find-btn" class="primary-btn">${t('scan_find')}</button>
                 </div>
             </form>
         </div>

@@ -72,12 +72,64 @@ export const settingsModals = `
             </div>
 
             <div class="settings-section">
+                <h3 data-t="ai_settings_title">${t('ai_settings_title')}</h3>
+                <button type="button" id="ai-settings-btn" class="secondary-btn" style="width: 100%;" data-t="ai_settings_btn">${t('ai_settings_btn')}</button>
+            </div>
+
+            <div class="settings-section">
                 <h3 data-t="settings_visible_micros">Micronutrientes Visibles</h3>
                 <p style="font-size: 0.75rem; color: var(--text-light); margin-bottom: 10px;">Selecciona qué vitaminas y minerales quieres ver en el resumen diario.</p>
                 <div id="visible-micros-selection" style="display: flex; flex-direction: column; gap: 8px; max-height: 180px; overflow-y: auto; padding: 10px; background: var(--input-bg); border-radius: 6px; border: 1px solid var(--border);">
                     <!-- Checkboxes will be injected here -->
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Rellenar un alimento con Gemini -->
+    <div id="ai-food-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2 data-t="ai_food_title">${t('ai_food_title')}</h2>
+            <form id="ai-food-form">
+                <div class="form-group">
+                    <label for="ai-food-text" data-t="ai_food_label">${t('ai_food_label')}</label>
+                    <input type="text" id="ai-food-text" autocomplete="off" maxlength="300" placeholder="${t('ai_food_placeholder')}" data-t-placeholder="ai_food_placeholder">
+                </div>
+                <p class="external-help" data-t="ai_photo_help">${t('ai_photo_help')}</p>
+                <div class="settings-grid">
+                    <button type="button" id="ai-camera-btn" class="secondary-btn" data-t="ai_camera_btn">${t('ai_camera_btn')}</button>
+                    <button type="button" id="ai-gallery-btn" class="secondary-btn" data-t="ai_gallery_btn">${t('ai_gallery_btn')}</button>
+                </div>
+                <input type="file" id="ai-camera-input" accept="image/*" capture="environment" hidden>
+                <input type="file" id="ai-gallery-input" accept="image/*" hidden>
+                <div id="ai-photo" class="ai-photo hidden">
+                    <img id="ai-photo-preview" alt="">
+                    <button type="button" id="ai-photo-remove" class="secondary-btn" data-t="ai_photo_remove">${t('ai_photo_remove')}</button>
+                </div>
+                <p id="ai-food-status" class="ai-status" role="status"></p>
+                <button type="submit" id="ai-food-submit" class="primary-btn" data-t="ai_submit">${t('ai_submit')}</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Clave de Gemini -->
+    <div id="ai-key-modal" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <span class="close-btn">&times;</span>
+            <h2 data-t="ai_key_title">${t('ai_key_title')}</h2>
+            <ol class="ai-steps">
+                <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" data-t="ai_key_step1">${t('ai_key_step1')}</a></li>
+                <li data-t="ai_key_step2">${t('ai_key_step2')}</li>
+                <li data-t="ai_key_step3">${t('ai_key_step3')}</li>
+            </ol>
+            <form id="ai-key-form">
+                <input type="password" id="ai-key-input" autocomplete="off" data-t-placeholder="ai_key_placeholder" placeholder="${t('ai_key_placeholder')}" aria-label="${t('ai_key_title')}">
+                <p id="ai-key-status" class="ai-status" role="status"></p>
+                <button type="submit" id="ai-key-save" class="primary-btn" data-t="ai_key_save">${t('ai_key_save')}</button>
+                <button type="button" id="ai-key-delete" class="secondary-btn hidden" data-t="ai_key_delete">${t('ai_key_delete')}</button>
+            </form>
+            <p class="external-help" data-t="ai_key_privacy">${t('ai_key_privacy')}</p>
         </div>
     </div>
 

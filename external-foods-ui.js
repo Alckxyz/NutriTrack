@@ -19,13 +19,14 @@ export function initExternalFoods(callbacks) {
     ({ fillForm, showOwn } = callbacks);
 
     $('external-search-btn').onclick = openSearch;
-    $('scan-barcode-btn').onclick = openScanner;
+    $('scan-barcode-btn').onclick = () => openScanner(false);
+    $('db-barcode-scan').onclick = () => openScanner(true);
     $('external-search-input').oninput = (e) => search(e.target.value);
 
     $('scan-code-form').onsubmit = (e) => {
         e.preventDefault();
         const code = $('scan-code-input').value.replace(/\D/g, '');
-        if (isValidBarcode(code)) lookUp(code);
+        if (isValidBarcode(code)) useCode(code);
         else showToast('❌ ' + t('scan_bad_code'));
     };
 
@@ -109,11 +110,14 @@ function search(text) {
 let stream = null;
 let cameraId = 0;      // cambia al apagar la cámara, para descartar lo que quedó a medias
 let busy = false;      // consultando un código
+let onlyCode = false;  // abierto desde el campo del código: solo se rellena ese campo
 
 function setScanStatus(text) { $('scan-status').textContent = text; }
 
-function openScanner() {
+function openScanner(forField) {
     busy = false;
+    onlyCode = forField;
+    $('scan-find-btn').textContent = t(forField ? 'scan_use' : 'scan_find');
     $('scan-code-input').value = '';
     $('scan-modal').style.display = 'block';
     startCamera();
@@ -186,13 +190,24 @@ async function scan(video, id) {
             }
         }
         if (id !== cameraId) return;
-        if (code) return lookUp(code);
+        if (code) return useCode(code);
         await new Promise(resolve => setTimeout(resolve, 120));
     }
 }
 
 // Un UPC-A de 12 cifras es el mismo código que un EAN-13 con un 0 delante
 const sameCode = (a, b) => String(a).replace(/^0+/, '') === String(b).replace(/^0+/, '');
+
+function useCode(code) {
+    if (!onlyCode) return lookUp(code);
+    $('scan-modal').style.display = 'none'; // también apaga la cámara
+    const input = $('db-barcode');
+    input.value = code;
+    input.dispatchEvent(new Event('input')); // cuenta como escrito a mano
+    // Se avisa si otro alimento ya lo tiene, pero se deja usar
+    const other = state.foodList.find(f => f?.barcode && sameCode(f.barcode, code) && f.id !== $('db-edit-id').value);
+    showToast(other ? '⚠️ ' + t('scan_code_used').replace('{name}', other.name) : '✅ ' + t('scan_code_added'));
+}
 
 async function lookUp(code) {
     if (busy) return;
