@@ -1,5 +1,6 @@
 // Ventanas de "Rellenar con IA" y de la clave de Gemini (también se abre desde Ajustes).
 
+import { state, isUserDataReady } from './state.js';
 import { t } from './i18n.js';
 import { showToast } from './utils.js';
 import { getKey, setKey, checkKey, askFood } from './ai-food.js';
@@ -15,14 +16,25 @@ let continueToFood = false;  // la clave se pidió al ir a rellenar un alimento
 export function initAiFood(callbacks) {
     ({ fillForm } = callbacks);
 
-    $('ai-food-btn').onclick = () => (getKey() ? openFood() : openKey(true));
-    $('ai-settings-btn').onclick = () => openKey(false);
+    // La clave está en la cuenta: hace falta la sesión y que ya hayan llegado los datos
+    const withAccount = (action) => () => {
+        if (!state.user) showToast('🔒 ' + t('ai_need_login'));
+        else if (!isUserDataReady()) showToast('⏳ ' + t('ai_loading_account'));
+        else action();
+    };
+    $('ai-food-btn').onclick = withAccount(() => (getKey() ? openFood() : openKey(true)));
+    $('ai-settings-btn').onclick = withAccount(() => openKey(false));
 
     $('ai-key-form').onsubmit = (e) => { e.preventDefault(); saveKey(); };
-    $('ai-key-delete').onclick = () => {
-        setKey('');
-        $('ai-key-modal').style.display = 'none';
-        showToast('✅ ' + t('ai_key_deleted'));
+    $('ai-key-delete').onclick = async () => {
+        try {
+            await setKey('');
+            $('ai-key-modal').style.display = 'none';
+            showToast('✅ ' + t('ai_key_deleted'));
+        } catch (err) {
+            console.error('Gemini key delete failed', err);
+            setStatus('ai-key-status', t('ai_key_save_error'));
+        }
     };
 
     $('ai-camera-btn').onclick = () => $('ai-camera-input').click();
@@ -48,6 +60,7 @@ function openKey(thenFood) {
     $('ai-key-input').value = '';
     $('ai-key-delete').classList.toggle('hidden', !getKey());
     setStatus('ai-key-status', getKey() ? t('ai_key_saved_here') : '');
+    $('ai-key-modal').querySelector('details').open = !getKey(); // con clave ya puesta no hace falta
     $('ai-key-modal').style.display = 'block';
 }
 
@@ -60,7 +73,12 @@ async function saveKey() {
     setStatus('ai-key-status', t('ai_key_checking'));
     try {
         await checkKey(key);
-        setKey(key);
+        try {
+            await setKey(key);
+        } catch (err) {
+            console.error('Gemini key save failed', err);
+            return setStatus('ai-key-status', t('ai_key_save_error'));
+        }
         showToast('✅ ' + t('ai_key_saved'));
         if (!isOpen($('ai-key-modal'))) return;
         $('ai-key-modal').style.display = 'none';

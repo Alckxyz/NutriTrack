@@ -1,10 +1,11 @@
 // "Rellenar con IA": le pide a Gemini los nutrientes de un alimento escrito o de la foto de un envase.
 //
-// Cada usuario pone su propia clave gratuita de Google AI Studio. Se guarda solo en este
-// dispositivo (no va a Firebase ni al código) y se envía únicamente a Google.
+// Cada usuario pone su propia clave gratuita de Google AI Studio. Se guarda en su cuenta
+// (nunca en el código) y solo se envía a Google.
 // La respuesta usa el mismo formato que "Pegar alimento", así que la lee el mismo lector.
 
 import { state } from './state.js';
+import * as FB from './firebase-config.js';
 import { AI_PROMPT } from './database-paste-logic.js';
 import { parsePastedFood, exceedsBaseAmount } from './food-paste-parser.js';
 
@@ -34,16 +35,15 @@ export class AiError extends Error {
 
 // ---------- Clave ----------
 
-// Una por cuenta, para que en un teléfono compartido nadie gaste el cupo de otro
-const storageKey = () => 'nutritrack-gemini-key:' + (state.user?.uid || 'local');
+// Está en el documento privado de la cuenta (users/{uid}, que solo lee su dueño), así que
+// sirve en todos los dispositivos. state-logic-user.js la mantiene al día en state.geminiKey.
 
-export function getKey() {
-    try { return localStorage.getItem(storageKey()) || ''; } catch (e) { return ''; }
-}
+export const getKey = () => state.geminiKey || '';
 
-export function setKey(key) {
-    if (key) localStorage.setItem(storageKey(), key);
-    else localStorage.removeItem(storageKey());
+/** Guarda la clave en la cuenta ('' la borra de todos los dispositivos). */
+export async function setKey(key) {
+    await FB.setDoc(FB.doc(FB.db, 'users', state.user.uid), { geminiKey: key }, { merge: true });
+    state.geminiKey = key;
 }
 
 /** Comprueba la clave sin gastar cupo. Lanza AiError si no sirve. */

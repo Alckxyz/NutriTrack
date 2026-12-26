@@ -118,11 +118,24 @@ export const settingsModals = `
         <div class="modal-content" style="max-width: 450px;">
             <span class="close-btn">&times;</span>
             <h2 data-t="ai_key_title">${t('ai_key_title')}</h2>
-            <ol class="ai-steps">
-                <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" data-t="ai_key_step1">${t('ai_key_step1')}</a></li>
-                <li data-t="ai_key_step2">${t('ai_key_step2')}</li>
-                <li data-t="ai_key_step3">${t('ai_key_step3')}</li>
-            </ol>
+            <p class="external-help" data-t="ai_key_intro">${t('ai_key_intro')}</p>
+            <details class="ai-guide" open>
+                <summary data-t="ai_guide_title">${t('ai_guide_title')}</summary>
+                <ol class="ai-steps">
+                    <li data-t="ai_guide_1">${t('ai_guide_1')}</li>
+                    <li data-t="ai_guide_2">${t('ai_guide_2')}</li>
+                    <li data-t="ai_guide_3">${t('ai_guide_3')}</li>
+                    <li data-t="ai_guide_4">${t('ai_guide_4')}</li>
+                    <li data-t="ai_guide_5">${t('ai_guide_5')}</li>
+                    <li data-t="ai_guide_6">${t('ai_guide_6')}</li>
+                </ol>
+                <a class="ai-guide-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" data-t="ai_guide_link">${t('ai_guide_link')}</a>
+                <ul class="ai-steps">
+                    <li data-t="ai_guide_free">${t('ai_guide_free')}</li>
+                    <li data-t="ai_guide_limit">${t('ai_guide_limit')}</li>
+                    <li data-t="ai_guide_age">${t('ai_guide_age')}</li>
+                </ul>
+            </details>
             <form id="ai-key-form">
                 <input type="password" id="ai-key-input" autocomplete="off" data-t-placeholder="ai_key_placeholder" placeholder="${t('ai_key_placeholder')}" aria-label="${t('ai_key_title')}">
                 <p id="ai-key-status" class="ai-status" role="status"></p>

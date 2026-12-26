@@ -51,7 +51,8 @@ service cloud.firestore {
     // Datos por usuario
     // =========================
     match /users/{userId} {
-      // Planes, objetivos (peso, edad, sexo) y entrenamiento en curso: solo el dueño
+      // Planes, objetivos (peso, edad, sexo), entrenamiento en curso y clave de Gemini:
+      // solo el dueño. No abrir esta lectura a otros usuarios.
       allow read, write: if isOwner(userId);
 
       match /weightEntries/{entryId} {

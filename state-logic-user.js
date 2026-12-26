@@ -180,6 +180,21 @@ export async function persistActiveWorkout() {
     }
 }
 
+/** Clave de Gemini: vale la de la cuenta. La versión 1.0.28 la guardaba solo en el dispositivo: se sube una vez. */
+function syncGeminiKey(uid, data, fromCache) {
+    state.geminiKey = data?.geminiKey || '';
+    const oldPlace = 'nutritrack-gemini-key:' + uid;
+    try {
+        const old = localStorage.getItem(oldPlace);
+        if (!old || fromCache) return;
+        if (data?.geminiKey !== undefined) return localStorage.removeItem(oldPlace);
+        state.geminiKey = old;
+        FB.setDoc(FB.doc(FB.db, 'users', uid), { geminiKey: old }, { merge: true })
+            .then(() => localStorage.removeItem(oldPlace))
+            .catch(err => console.warn('Gemini key not moved:', err));
+    } catch (e) { /* sin almacenamiento local no hay nada que mover */ }
+}
+
 /**
  * @param {object} options keepScreen: ya se está mostrando la última copia de este usuario
  *   (last-state.js); se deja en pantalla hasta que lleguen los datos. onReady: han llegado.
@@ -189,6 +204,7 @@ export async function loadUserData(user, refreshUI, { keepScreen = false, onRead
     // Limpia los datos de la cuenta anterior (o de la sesión cerrada)
     if (!keepScreen) Object.assign(state, createDefaultUserData());
     state.user = user;
+    state.geminiKey = '';
     _rawFoods.personal = [];
     savedFields = null;
     savedDays = {};
@@ -211,6 +227,7 @@ export async function loadUserData(user, refreshUI, { keepScreen = false, onRead
         const { fromCache, hasPendingWrites } = snapshot.metadata;
         if (!data && fromCache) return; // sin conexión y sin copia: aún no se sabe nada
         rememberSaved(data);
+        syncGeminiKey(user.uid, data, fromCache);
         // El entrenamiento en curso se recupera solo al cargar la página;
         // después manda la copia en memoria, que es la que se va modificando.
         if (isFirstUserSnapshot) {

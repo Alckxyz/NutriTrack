@@ -300,8 +300,41 @@
     line-height: 1.5;
 }
 
-.ai-steps a {
+.ai-steps li {
+    margin-bottom: 4px;
+}
+
+.ai-guide {
+    margin: 0.75rem 0 1rem;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.ai-guide summary {
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 0.9rem;
+}
+
+.ai-guide .ai-steps {
+    margin: 0.75rem 0;
+}
+
+.ai-guide ul.ai-steps {
+    margin-bottom: 0;
+    font-size: 0.8rem;
+    color: var(--text-light);
+}
+
+.ai-guide-link {
+    display: block;
+    padding: 10px;
+    border: 1px solid var(--secondary);
+    border-radius: 6px;
     color: var(--secondary);
+    text-align: center;
+    text-decoration: none;
 }
 
 /* Settings Sections */
