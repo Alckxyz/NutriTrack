@@ -50,7 +50,7 @@ export function resolveItemFood(item) {
     return null;
 }
 
-export function calculateMealNutrients(meal) {
+export function calculateMealNutrients(meal, resolve = resolveItemFood) {
     const summary = {
         calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0,
         vitamins: {}, minerals: {}
@@ -59,7 +59,7 @@ export function calculateMealNutrients(meal) {
     if (!meal || !meal.items) return summary;
 
     meal.items.forEach(item => {
-        const resolved = resolveItemFood(item);
+        const resolved = resolve(item);
         const food = resolved
             ? resolved.food
             : { name: t('deleted_badge'), protein: 0, carbs: 0, fat: 0, vitamins: {}, minerals: {} };
@@ -85,6 +85,75 @@ export function calculateMealNutrients(meal) {
     });
 
     return summary;
+}
+
+/**
+ * Devuelve la lista con los nutrientes de cada receta calculados a partir de sus
+ * ingredientes actuales, en vez del total que se guardó con ella. Así, al corregir
+ * un alimento, cambian solas las recetas que lo usan. No modifica los originales
+ * ni escribe en Firebase.
+ */
+export function withLiveRecipes(foods) {
+    const byId = new Map(foods.map(f => [f.id, f]));
+    const done = new Map();
+
+    // ¿La receta acaba conteniéndose a sí misma, directamente o a través de otras?
+    const containsItself = (recipe) => {
+        const seen = new Set();
+        const pending = [recipe];
+        while (pending.length > 0) {
+            const food = pending.pop();
+            if (food.type !== 'recipe' || !Array.isArray(food.items)) continue;
+            for (const item of food.items) {
+                if (!item) continue;
+                if (item.foodId === recipe.id) return true;
+                const next = byId.get(item.foodId);
+                if (next && !seen.has(next.id)) {
+                    seen.add(next.id);
+                    pending.push(next);
+                }
+            }
+        }
+        return false;
+    };
+
+    const live = (food) => {
+        if (food.type !== 'recipe' || !Array.isArray(food.items)) return food;
+        if (done.has(food.id)) return done.get(food.id);
+
+        const items = food.items.filter(Boolean);
+        const resolve = (item) => {
+            const current = byId.get(item.foodId);
+            if (current) return { food: live(current), isDeleted: false };
+            return item.snapshot ? { food: item.snapshot, isDeleted: true } : null;
+        };
+
+        let result = food;
+        // Si falta algún ingrediente (el total saldría incompleto) o la receta se
+        // contiene a sí misma (no tendría fin), se deja el total guardado
+        const complete = items.length > 0 && items.every(i => byId.has(i.foodId) || i.snapshot);
+        if (complete && !containsItself(food)) {
+            const total = calculateMealNutrients({ items }, resolve);
+
+            const portions = Number(food.portions) || 1;
+            const perPortion = (values) => Object.fromEntries(
+                Object.entries(values).map(([name, val]) => [name, val / portions])
+            );
+            result = {
+                ...food,
+                protein: total.protein / portions,
+                carbs: total.carbs / portions,
+                fat: total.fat / portions,
+                fiber: total.fiber / portions,
+                vitamins: perPortion(total.vitamins),
+                minerals: perPortion(total.minerals)
+            };
+        }
+        done.set(food.id, result);
+        return result;
+    };
+
+    return foods.map(live);
 }
 
 /** Copia de los datos del alimento que se guarda junto al ítem por si luego se borra. */

@@ -1,6 +1,7 @@
 import { state } from './state-base.js';
 import * as FB from './firebase-config.js';
 import * as Utils from './utils.js';
+import { withLiveRecipes } from './state-logic-calc.js';
 
 export const _rawFoods = {
     global: [],
@@ -34,7 +35,7 @@ export const updateMergedFoodList = () => {
     _rawFoods.users.forEach(f => processFood(f));
     _rawFoods.personal.forEach(f => processFood(f));
 
-    state.foodList = Array.from(uniqueFoods.values());
+    state.foodList = withLiveRecipes(Array.from(uniqueFoods.values()));
     if (_refreshUICallback) _refreshUICallback();
 };
 
