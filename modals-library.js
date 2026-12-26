@@ -6,9 +6,15 @@ export const libraryModals = `
         <div class="modal-content">
             <span class="close-btn">&times;</span>
             <h2 id="db-modal-title" data-t="db_modal_title_add">${t('db_modal_title_add')}</h2>
-            <button id="paste-food-btn" class="secondary-btn" data-t="paste_food" style="width: 100%; margin-bottom: 1.5rem; border: 1px dashed var(--secondary); color: var(--secondary);">${t('paste_food')}</button>
+            <div id="db-sources" class="db-sources">
+                <button type="button" id="external-search-btn" class="secondary-btn" data-t="external_search_btn">${t('external_search_btn')}</button>
+                <button type="button" id="scan-barcode-btn" class="secondary-btn" data-t="external_scan_btn">${t('external_scan_btn')}</button>
+                <button type="button" id="paste-food-btn" class="secondary-btn" data-t="paste_food">${t('paste_food')}</button>
+            </div>
+            <p id="db-source-note" class="db-source-note hidden"></p>
             <form id="new-food-form">
                 <input type="hidden" id="db-edit-id">
+                <input type="hidden" id="db-barcode">
                 <div class="stats-form-grid">
                     <div class="form-group">
                         <label data-t="name_label">${t('name_label')}</label>

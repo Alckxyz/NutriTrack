@@ -23,7 +23,7 @@
 }
 
 /* Top layer modals (Tools and pickers that overlap editors) */
-#paste-modal, #food-modal, #recipe-details-modal {
+#paste-modal, #food-modal, #recipe-details-modal, #external-food-modal, #scan-modal {
     z-index: 1300;
 }
 
@@ -112,6 +112,150 @@
 .library-item-actions {
     display: flex;
     gap: 8px;
+}
+
+/* Filas de vitaminas, minerales y unidades del formulario de alimento */
+.nutrient-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.nutrient-input-row input {
+    min-width: 0;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+}
+
+.nutrient-input-row .nutrient-name {
+    flex: 1;
+}
+
+.nutrient-input-row .nutrient-value {
+    width: 90px;
+}
+
+.nutrient-input-row .remove-row-btn {
+    flex: none;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-light);
+}
+
+/* Añadir alimento desde fuera: buscar, escanear o pegar */
+.db-sources {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    margin-bottom: 1.5rem;
+}
+
+.db-sources > button {
+    min-width: 0;
+    white-space: normal;
+    line-height: 1.2;
+    border: 1px dashed var(--secondary);
+    color: var(--secondary);
+}
+
+.db-sources > #paste-food-btn {
+    grid-column: 1 / -1;
+}
+
+.db-source-note {
+    margin: -0.75rem 0 1rem;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--card-bg-alt);
+    font-size: 0.8rem;
+}
+
+#external-search-input, #scan-code-input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+}
+
+#external-results h3 {
+    font-size: 0.85rem;
+    margin: 1rem 0 0.5rem;
+    color: var(--secondary);
+}
+
+.external-help, .external-empty {
+    font-size: 0.8rem;
+    color: var(--text-light);
+    margin: 0.5rem 0;
+}
+
+.external-list {
+    max-height: 32vh;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input-bg);
+}
+
+.external-list .external-empty {
+    padding: 0 12px;
+}
+
+.external-item {
+    display: block;
+    width: 100%;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    white-space: normal;
+    font-size: 0.85rem;
+}
+
+.external-item:last-child {
+    border-bottom: 0;
+}
+
+.external-item small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-light);
+}
+
+.external-brand {
+    color: var(--secondary);
+    font-size: 0.75rem;
+}
+
+.scan-camera {
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000;
+}
+
+.scan-camera video {
+    display: block;
+    width: 100%;
+    max-height: 50vh;
+    object-fit: contain;
+}
+
+.scan-code-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
 }
 
 /* Settings Sections */

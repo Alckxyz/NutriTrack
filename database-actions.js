@@ -60,9 +60,11 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
             defaultUnit: document.getElementById('db-default-unit').value || 'g',
             vitamins: Nutrients.getDynamicNutrientsFromContainer('db-vitamins-container'),
             minerals: Nutrients.getDynamicNutrientsFromContainer('db-minerals-container'),
-            ownerName: state.displayName,
             updated_at: FB.serverTimestamp()
         };
+
+        const barcodeInput = document.getElementById('db-barcode');
+        if (barcodeInput.value) foodData.barcode = barcodeInput.value;
 
         const conversions = Nutrients.getConversionsFromContainer('db-conversions-container');
 
@@ -75,6 +77,8 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
             const isOwner = food && food.ownerId === state.user.uid;
             
             if (isOwner) {
+                // Los alimentos son públicos: ya no llevan el nombre de quien los creó
+                foodData.ownerName = FB.deleteField();
                 if (food.source === 'user') {
                     const foodDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', editId);
                     await FB.updateDoc(foodDocRef, foodData);
@@ -121,6 +125,8 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
             import('./state.js').then(m => m.fetchFoodConversions(editId));
         } else {
             dom.newFoodForm.reset();
+            barcodeInput.value = '';
+            document.getElementById('db-source-note').classList.add('hidden');
             dom.dbBaseAmount.value = 100;
             const unitInput = document.getElementById('db-default-unit');
             if (unitInput) unitInput.value = 'g';

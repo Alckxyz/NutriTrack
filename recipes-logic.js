@@ -277,7 +277,6 @@ export async function saveRecipe(refreshCallback) {
         vitamins: {},
         minerals: {},
         ownerId: state.user.uid,
-        ownerName: state.displayName,
         updated_at: Date.now()
     };
     Object.entries(totals.vitamins).forEach(([n, v]) => recipeData.vitamins[n] = v / portions);
@@ -288,7 +287,7 @@ export async function saveRecipe(refreshCallback) {
         dom.recipeEditorModal.style.display = 'none';
 
         if (currentEditingRecipeId) {
-            await updateRecipe(currentEditingRecipeId, recipeData, refreshCallback);
+            await updateRecipe(currentEditingRecipeId, { ...recipeData, ownerName: FB.deleteField() }, refreshCallback);
         } else {
             const colRef = FB.collection(FB.db, 'users', state.user.uid, 'foods');
             await FB.addDoc(colRef, { ...recipeData, created_at: Date.now() });

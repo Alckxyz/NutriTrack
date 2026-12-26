@@ -120,12 +120,12 @@ async function importFoods(data) {
     });
 
     const results = await Promise.allSettled(plan.map(async ({ id, existing, data: food, conversions }) => {
-        const saved = { ...food, ownerName: state.displayName || '', updated_at: Date.now() };
+        const saved = { ...food, updated_at: Date.now() };
         if (!existing) {
             await FB.setDoc(FB.doc(foodCollection, id), { ...saved, ownerId: uid, created_at: Date.now() });
         } else {
             const ref = existing.source === 'global' ? FB.doc(FB.db, 'foodList', id) : FB.doc(foodCollection, id);
-            await FB.updateDoc(ref, saved);
+            await FB.updateDoc(ref, { ...saved, ownerName: FB.deleteField() });
         }
         const convCol = FB.collection(FB.db, 'foodList', id, 'conversions');
         await Promise.all(conversions.map(conv => conv.id

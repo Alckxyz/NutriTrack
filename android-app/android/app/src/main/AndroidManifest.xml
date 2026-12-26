@@ -55,6 +55,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Saber si hay conexión (sin esto la app siempre cree que sí hay) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Escanear códigos de barras (se pide al usarlo; la app también sirve sin cámara) -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <!-- Notificación del entrenamiento y aviso de fin de descanso -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />

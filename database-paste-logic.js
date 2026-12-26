@@ -145,6 +145,7 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
                 const foodDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', existing.id);
                 await FB.updateDoc(foodDocRef, {
                     ...foodData,
+                    ownerName: FB.deleteField(),
                     updated_at: FB.serverTimestamp()
                 }).catch(async () => {
                    const legacyRef = FB.doc(FB.db, 'foodList', existing.id);
@@ -155,7 +156,6 @@ export async function handlePasteFood(refreshCallback, refreshLibrary) {
                 const newDoc = await FB.addDoc(foodCollection, { 
                     ...foodData, 
                     ownerId: state.user.uid,
-                    ownerName: state.displayName,
                     created_at: FB.serverTimestamp(), 
                     updated_at: FB.serverTimestamp() 
                 });

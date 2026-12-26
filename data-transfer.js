@@ -19,7 +19,7 @@ function numbersOnly(values) {
 
 /** Alimentos del usuario con sus medidas propias (vaso, taza...). */
 export function buildFoodExport(foods, foodConversions) {
-    return foods.map(({ source, ...food }) => ({
+    return foods.map(({ source, ownerName, ...food }) => ({
         ...food,
         conversions: (foodConversions[food.id] || []).map(({ name, grams, originalQty, totalWeight }) =>
             ({ name, grams, originalQty, totalWeight }))

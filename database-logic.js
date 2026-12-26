@@ -6,10 +6,13 @@ import * as Nutrients from './nutrient-utils.js';
 import * as RecipesLogic from './recipes-logic.js';
 import { handleNewFoodSubmit, deleteFromDatabase } from './database-actions.js';
 import { handlePasteFood, AI_PROMPT } from './database-paste-logic.js';
+import { initExternalFoods } from './external-foods-ui.js';
 
 export function initDatabaseUI(refreshUI) {
     dom.openDbModalBtn.onclick = () => openDbModalForAdd();
     dom.newFoodForm.onsubmit = (e) => handleNewFoodSubmit(e, refreshLibrary, refreshUI);
+
+    initExternalFoods({ fillForm: openDbModalWithData, showOwn: showInLibrary });
 
     dom.pasteFoodBtn.onclick = () => {
         dom.pasteArea.value = '';
@@ -40,11 +43,8 @@ export function initDatabaseUI(refreshUI) {
     };
 
     document.getElementById('manage-db-btn').onclick = () => {
-        dom.libraryModal.style.display = 'block';
+        openLibrary();
         setTimeout(() => dom.librarySearchInput.focus(), 10);
-        dom.librarySearchInput.value = '';
-        dom.librarySortSelect.value = state.librarySort;
-        refreshLibrary();
     };
 
     const unitInput = document.getElementById('db-default-unit');
@@ -60,10 +60,47 @@ export function initDatabaseUI(refreshUI) {
     }
 }
 
+function openLibrary(search = '') {
+    dom.libraryModal.style.display = 'block';
+    dom.librarySearchInput.value = search;
+    dom.librarySortSelect.value = state.librarySort;
+    refreshLibrary();
+}
+
+function showInLibrary(food) {
+    openLibrary(food.name);
+}
+
+/** Aviso sobre el formulario con el origen de los datos ('' lo quita). */
+function setSourceNote(text) {
+    const note = document.getElementById('db-source-note');
+    if (!note) return;
+    note.textContent = text;
+    note.classList.toggle('hidden', !text);
+}
+
+/** Abre "Añadir alimento" con los datos de una base externa, para revisarlos y guardarlos como propios. */
+export function openDbModalWithData(food) {
+    openDbModalForAdd();
+    dom.dbName.value = food.name;
+    dom.dbBrand.value = food.brand;
+    document.getElementById('db-default-unit').value = food.unit;
+    // Lo que la base no sabe queda vacío, para que se note y se rellene a mano
+    for (const [input, value] of [[dom.dbProtein, food.protein], [dom.dbCarbs, food.carbs], [dom.dbFat, food.fat], [dom.dbFiber, food.fiber]]) {
+        input.value = value ?? '';
+    }
+    Object.entries(food.vitamins).forEach(([n, v]) => Nutrients.addNutrientRowToContainer('db-vitamins-container', n, v, 'vitamin-suggestions'));
+    Object.entries(food.minerals).forEach(([n, v]) => Nutrients.addNutrientRowToContainer('db-minerals-container', n, v, 'mineral-suggestions'));
+    document.getElementById('db-barcode').value = food.barcode || '';
+    setSourceNote(t('external_note_' + food.origin));
+}
+
 export function openDbModalForAdd() {
     const dbModalTitleEl = document.getElementById('db-modal-title');
     if (dbModalTitleEl) dbModalTitleEl.textContent = t('db_modal_title_add');
-    if (dom.pasteFoodBtn) dom.pasteFoodBtn.classList.remove('hidden');
+    document.getElementById('db-sources').classList.remove('hidden');
+    document.getElementById('db-barcode').value = '';
+    setSourceNote('');
     if (dom.dbToRecipeBtn) dom.dbToRecipeBtn.classList.add('hidden');
     dom.dbSaveBtn.textContent = t('save_to_list');
     dom.dbEditId.value = '';
@@ -99,7 +136,9 @@ export async function openDbModalForEdit(foodId) {
     const isOwner = state.user && food.ownerId === state.user.uid;
     const dbModalTitleEl = document.getElementById('db-modal-title');
     if (dbModalTitleEl) dbModalTitleEl.textContent = isOwner ? t('db_modal_title_edit') : t('conversions_title');
-    if (dom.pasteFoodBtn) dom.pasteFoodBtn.classList.add('hidden');
+    document.getElementById('db-sources').classList.add('hidden');
+    document.getElementById('db-barcode').value = food.barcode || '';
+    setSourceNote('');
     
     if (dom.dbToRecipeBtn) {
         dom.dbToRecipeBtn.classList.remove('hidden');

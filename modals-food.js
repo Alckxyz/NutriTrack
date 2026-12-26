@@ -74,4 +74,39 @@ Potasio: 56</pre>
             <button id="confirm-paste-btn" class="primary-btn" style="width: 100%;" data-t="confirm">${t('confirm')}</button>
         </div>
     </div>
+
+    <!-- Buscar alimentos en USDA y Open Food Facts -->
+    <div id="external-food-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2 data-t="external_title">${t('external_title')}</h2>
+            <input type="text" id="external-search-input" autocomplete="off" placeholder="${t('external_placeholder')}" data-t-placeholder="external_placeholder">
+            <p class="external-help" data-t="external_help">${t('external_help')}</p>
+            <div id="external-results" class="hidden">
+                <h3 data-t="external_usda_title">${t('external_usda_title')}</h3>
+                <div id="external-usda-results" class="external-list"></div>
+                <h3 data-t="external_off_title">${t('external_off_title')}</h3>
+                <div id="external-off-results" class="external-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Escanear un código de barras -->
+    <div id="scan-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2 data-t="scan_title">${t('scan_title')}</h2>
+            <div id="scan-camera" class="scan-camera hidden">
+                <video id="scan-video" playsinline muted></video>
+            </div>
+            <p id="scan-status" class="external-help" role="status"></p>
+            <form id="scan-code-form">
+                <label for="scan-code-input" data-t="scan_manual">${t('scan_manual')}</label>
+                <div class="scan-code-row">
+                    <input type="text" id="scan-code-input" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="7501234567893">
+                    <button type="submit" class="primary-btn" data-t="scan_find">${t('scan_find')}</button>
+                </div>
+            </form>
+        </div>
+    </div>
 `;
