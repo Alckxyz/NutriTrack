@@ -1,14 +1,17 @@
-// Ajustes: en la app Android, botón "Buscar actualización"; en la web, botón para descargar el APK.
+// Actualizaciones de la app Android. En la web solo hay un botón para descargar el APK (Ajustes).
 //
 // La app lleva la web dentro para funcionar sin internet: cualquier cambio, de la web
 // o nativo, llega al teléfono instalando un APK nuevo.
 // GitHub Actions publica cada APK en la release "android-latest" con el título
 // "NutriTrack Android (versión 1.0.N)", y N es el versionCode del APK. Junto al APK va
 // version.json con ese número: se lee sin el límite de 60 consultas por hora de la API.
-// Al tocar el botón se compara con la versión instalada y, si hay una más nueva,
-// se ofrece descargarla e instalarla (plugin nativo AppUpdate).
 //
-// No hay comprobación automática: solo cuando se toca el botón.
+// Se compara con la versión instalada una vez al día, al abrir la app o volver a ella, y si
+// hay una más nueva sale un aviso que se puede descartar hasta el día siguiente. También se
+// puede buscar a mano desde el menú de la foto de perfil. Se instala con el plugin nativo AppUpdate.
+
+import { state } from './state.js';
+import { showToast } from './utils.js';
 
 const REPO = 'Alckxyz/NutriTrack';
 const RELEASE_TAG = 'android-latest';
@@ -94,102 +97,172 @@ function openLink(url) {
     }
 }
 
-// ---- Sección en Ajustes ----
+// ---- Ventana de actualización ----
 
-function buildSection() {
-    const content = document.querySelector('#settings-modal .modal-content');
-    if (!content || document.getElementById('app-update-section')) return;
+const CHECK_KEY = 'nutritrack-update-check'; // último día en que se comprobó (o se avisó)
+const RETRY_MS = 3000;
 
-    const section = document.createElement('div');
-    section.className = 'settings-section';
-    section.id = 'app-update-section';
-    section.innerHTML = `
-        <h3>Actualizaciones de la app</h3>
-        <p id="app-update-installed" style="font-size: 0.8rem; color: var(--text-light); margin-bottom: 10px;"></p>
-        <div class="settings-grid">
-            <button type="button" id="app-update-check-btn" class="secondary-btn">🔄 Buscar actualización</button>
-            <button type="button" id="app-update-install-btn" class="primary-btn" hidden>⬇️ Descargar e instalar</button>
-        </div>
-        <p id="app-update-status" style="font-size: 0.85rem; margin-top: 10px;" hidden></p>
-    `;
-    content.appendChild(section);
+let modal = null;
+let installed = null;    // { code, name }, o null si el APK es muy antiguo
+let latest = null;
+let downloading = false;
+let checking = false;    // comprobación diaria en marcha
+let search = 0;          // la última búsqueda manual es la que vale
 
-    const installedEl = section.querySelector('#app-update-installed');
-    const checkBtn = section.querySelector('#app-update-check-btn');
-    const installBtn = section.querySelector('#app-update-install-btn');
-    const statusEl = section.querySelector('#app-update-status');
-    const setStatus = (text, color) => {
-        statusEl.hidden = !text;
-        statusEl.textContent = text || '';
-        statusEl.style.color = color || 'var(--text-light)';
-    };
+const today = () => new Date().toDateString();
+const isOpen = () => modal.style.display === 'block';
+const closeWindow = () => { modal.style.display = 'none'; };
 
-    let installed = null;
-    let latest = null;
+function buildWindow() {
+    modal = document.getElementById('app-update-modal'); // en index.html, para que se cierre como las demás
+    modal.innerHTML = `
+        <div class="modal-content update-card" role="dialog" aria-labelledby="app-update-title">
+            <img src="icon_logo.png" alt="">
+            <h2 id="app-update-title"></h2>
+            <p id="app-update-versions" class="update-versions"><span></span> → <strong></strong></p>
+            <p id="app-update-text" class="update-text" role="status"></p>
+            <div id="app-update-bar" class="update-bar"><div></div></div>
+            <div class="update-buttons">
+                <button type="button" id="app-update-close" class="secondary-btn"></button>
+                <button type="button" id="app-update-install" class="primary-btn"></button>
+            </div>
+        </div>`;
+    modal.querySelector('#app-update-close').onclick = closeWindow;
+    modal.querySelector('#app-update-install').onclick = install;
+}
 
-    installedVersion().then(v => {
-        installed = v;
-        installedEl.textContent = v ? `Versión instalada: ${v.name}` : 'Versión instalada: antigua (anterior a este botón)';
-    });
+/** Cambia lo que dice la ventana. install: texto del botón verde (sin él, no sale). */
+function render({ title = 'Nueva versión disponible', text, versions = true, percent = null, close = 'Ahora no', install = '' }) {
+    const $ = (id) => modal.querySelector('#app-update-' + id);
+    $('title').textContent = title;
+    $('text').textContent = text;
+    $('versions').hidden = !versions;
+    if (versions) {
+        $('versions').querySelector('span').textContent = installed?.name || 'Versión antigua';
+        $('versions').querySelector('strong').textContent = latest.name;
+    }
+    $('bar').hidden = percent === null;
+    $('bar').firstElementChild.style.width = (percent || 0) + '%';
+    $('close').textContent = close;
+    $('install').hidden = !install;
+    $('install').textContent = install;
+}
 
-    checkBtn.onclick = async () => {
-        checkBtn.disabled = true;
-        installBtn.hidden = true;
-        setStatus('Buscando…');
-        try {
-            latest = await fetchLatestVersion();
-            const isNewer = installed ? latest.code > installed.code : true;
-            if (isNewer) {
-                setStatus(`Hay una versión nueva: ${latest.name}. Se instala encima de la actual sin perder nada.`, 'var(--primary)');
-                installBtn.hidden = false;
-            } else {
-                setStatus(`Ya tienes la última versión (${latest.name}).`);
-            }
-        } catch (e) {
-            console.warn('No se pudo buscar actualización', e);
-            const msg = e && e.status === 404
-                ? 'Ahora mismo no hay ninguna versión publicada en GitHub. Inténtalo en unos minutos.'
-                : e && (e.status === 403 || e.status === 429)
-                    ? 'GitHub limitó las consultas desde tu conexión. Inténtalo en un rato.'
-                    : 'No se pudo comprobar. Revisa la conexión e inténtalo otra vez.';
-            setStatus(msg, '#e57373');
-        } finally {
-            checkBtn.disabled = false;
+const renderAvailable = () => render({
+    text: 'Se instala encima de la actual. No pierdes tus datos ni tu sesión.',
+    install: '⬇️ Actualizar'
+});
+
+const isNewer = () => !installed || latest.code > installed.code;
+
+/** Botón "Buscar actualización" del menú del perfil. */
+async function searchNow() {
+    modal.style.display = 'block';
+    if (downloading) return; // se había cerrado la ventana: vuelve a verse el progreso
+    const run = ++search;
+    render({ title: 'Buscando actualización…', text: 'Un momento.', versions: false, close: 'Cerrar' });
+    try {
+        const [current, published] = await Promise.all([installedVersion(), fetchLatestVersion()]);
+        if (run !== search || downloading) return;
+        installed = current;
+        latest = published;
+        localStorage.setItem(CHECK_KEY, today());
+        if (isNewer()) renderAvailable();
+        else render({ title: 'Todo al día', text: `Ya tienes la última versión (${installed.name}).`, versions: false, close: 'Cerrar' });
+    } catch (e) {
+        console.warn('No se pudo buscar actualización', e);
+        if (run !== search || downloading) return;
+        const text = e?.status === 404
+            ? 'Ahora mismo no hay ninguna versión publicada. Inténtalo en unos minutos.'
+            : e?.status === 403 || e?.status === 429
+                ? 'GitHub limitó las consultas desde tu conexión. Inténtalo en un rato.'
+                : 'Revisa la conexión e inténtalo otra vez.';
+        render({ title: 'No se pudo comprobar', text, versions: false, close: 'Cerrar' });
+    }
+}
+
+async function install() {
+    if (downloading || !latest) return;
+    const plugin = updatePlugin();
+    // APK antiguo sin el plugin: se descarga con el navegador y se instala desde ahí
+    if (!plugin || typeof plugin.downloadAndInstall !== 'function') {
+        openLink(latest.apkUrl);
+        render({ text: 'Se abrió el navegador. Cuando termine la descarga, ábrela y toca "Instalar".', close: 'Cerrar' });
+        return;
+    }
+    downloading = true;
+    const progress = (percent) => render({ text: `Descargando… ${percent}%`, percent, close: 'Seguir usando la app' });
+    progress(0);
+    let listener = null;
+    try {
+        listener = await plugin.addListener('downloadProgress', (p) => {
+            if (downloading && typeof p?.percent === 'number') progress(p.percent);
+        });
+    } catch (e) { /* sin progreso, no pasa nada */ }
+    try {
+        await plugin.downloadAndInstall({ url: latest.apkUrl });
+        render({ text: 'Descarga lista. Toca "Actualizar" o "Instalar" en la ventana de Android. Si no apareció, inténtalo otra vez.', close: 'Cerrar', install: 'Reintentar' });
+    } catch (err) {
+        if (err?.code === 'needs_permission') {
+            render({ text: 'Activa "Permitir de esta fuente" para NutriTrack, vuelve aquí y toca "Actualizar" otra vez.', install: '⬇️ Actualizar' });
+        } else {
+            console.warn('No se pudo descargar la actualización', err);
+            render({ text: 'No se pudo descargar. Revisa la conexión e inténtalo otra vez.', install: 'Reintentar' });
+            if (!isOpen()) showToast('❌ No se pudo descargar la actualización');
         }
-    };
+    } finally {
+        downloading = false;
+        listener?.remove?.();
+    }
+}
 
-    installBtn.onclick = async () => {
-        if (!latest) return;
-        const plugin = updatePlugin();
-        // APK antiguo sin el plugin: se descarga con el navegador y se instala desde ahí
-        if (!plugin || typeof plugin.downloadAndInstall !== 'function') {
-            openLink(latest.apkUrl);
-            setStatus('Se abrió el navegador. Cuando termine la descarga, ábrela y toca "Instalar".');
-            return;
+// ---- Aviso diario ----
+
+/** El aviso no interrumpe: espera a que no haya otra ventana, un entreno o algo a medio escribir. */
+function isBusy() {
+    return document.hidden
+        || !!document.getElementById('security-overlay')
+        || !!state.activeWorkout
+        || [...document.querySelectorAll('.modal')].some(m => m.style.display === 'block')
+        || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+}
+
+async function dailyCheck() {
+    if (checking || downloading || document.hidden || localStorage.getItem(CHECK_KEY) === today()) return;
+    checking = true;
+    try {
+        const [current, published] = await Promise.all([installedVersion(), fetchLatestVersion()]);
+        if (downloading) return;
+        installed = current;
+        latest = published;
+        if (isNewer()) {
+            while (isBusy()) await new Promise(resolve => setTimeout(resolve, RETRY_MS));
+            // Mientras esperaba, pudo buscarla a mano
+            if (downloading || localStorage.getItem(CHECK_KEY) === today()) return;
+            renderAvailable();
+            modal.style.display = 'block';
         }
-        installBtn.disabled = true;
-        setStatus('Descargando…');
-        let listener = null;
-        try {
-            listener = await plugin.addListener('downloadProgress', (p) => {
-                if (typeof p?.percent === 'number') setStatus(`Descargando… ${p.percent}%`);
-            });
-        } catch (e) { /* sin progreso, no pasa nada */ }
-        try {
-            await plugin.downloadAndInstall({ url: latest.apkUrl });
-            setStatus('Toca "Actualizar" o "Instalar" en la ventana de Android.');
-        } catch (err) {
-            if (err && err.code === 'needs_permission') {
-                setStatus('Activa "Permitir de esta fuente" para NutriTrack, vuelve aquí y toca "Descargar e instalar" otra vez.');
-            } else {
-                setStatus('No se pudo descargar. Se abre la página de descarga en el navegador.', '#e57373');
-                openLink(RELEASE_PAGE);
-            }
-        } finally {
-            installBtn.disabled = false;
-            if (listener && typeof listener.remove === 'function') listener.remove();
-        }
+        localStorage.setItem(CHECK_KEY, today());
+    } catch (e) {
+        // Sin internet no se avisa de nada: se prueba la próxima vez que se abra la app
+        console.warn('No se pudo comprobar la versión', e);
+    } finally {
+        checking = false;
+    }
+}
+
+function initUpdates() {
+    buildWindow();
+    const button = document.getElementById('app-update-btn');
+    button.classList.remove('hidden');
+    button.onclick = (e) => {
+        e.stopPropagation();
+        document.getElementById('logout-dropdown').classList.add('hidden');
+        searchNow();
     };
+    dailyCheck();
+    // La app puede seguir abierta de un día para otro
+    document.addEventListener('visibilitychange', dailyCheck);
 }
 
 // ---- En la web (navegador): botón para descargar la app Android ----
@@ -216,5 +289,5 @@ function buildDownloadSection() {
     content.appendChild(section);
 }
 
-if (isNativeApp()) buildSection();
+if (isNativeApp()) initUpdates();
 else buildDownloadSection();

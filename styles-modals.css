@@ -692,3 +692,72 @@
     background: rgba(61, 154, 95, 0.2);
 }
 #routine-reorder-btn.hidden { display: none; }
+
+/* Actualización de la app Android (app-update.js) */
+#app-update-modal {
+    z-index: 1400;
+}
+
+.update-card {
+    max-width: 380px;
+    margin-top: 26vh;
+    padding: 1.5rem;
+    text-align: center;
+}
+
+.update-card [hidden] {
+    display: none;
+}
+
+.update-card img {
+    display: block;
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 0.75rem;
+}
+
+.update-card h2 {
+    margin-bottom: 0.5rem;
+}
+
+.update-versions {
+    margin-bottom: 0.35rem;
+    font-size: 1rem;
+}
+
+.update-versions span, .update-text {
+    color: var(--text-light);
+}
+
+.update-versions strong {
+    color: var(--primary);
+}
+
+.update-text {
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.update-bar {
+    height: 8px;
+    margin-top: 0.75rem;
+    border-radius: 4px;
+    background: var(--border);
+    overflow: hidden;
+}
+
+.update-bar div {
+    height: 100%;
+    background: var(--primary);
+}
+
+.update-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 1.25rem;
+}
+
+.update-buttons button {
+    flex: 1;
+    padding: 12px;
+}

@@ -66,6 +66,7 @@
                 <div id="logout-dropdown" class="hidden" style="position: absolute; top: calc(100% + 10px); right: 0; background: var(--card-bg); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: 8px; min-width: 190px; padding: 4px; z-index: 1000;">
                     <button id="devices-btn" class="secondary-btn" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 0.85rem; margin-bottom: 4px;">📱 Mis dispositivos</button>
                     <button id="change-password-btn" class="secondary-btn" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 0.85rem; margin-bottom: 4px;">🔑 Cambiar contraseña</button>
+                    <button id="app-update-btn" class="secondary-btn hidden" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 0.85rem; margin-bottom: 4px;">🔄 Buscar actualización</button>
                     <button id="logout-btn" class="secondary-btn" style="width: 100%; text-align: left; padding: 8px 12px; font-size: 0.85rem;">🚪 Cerrar sesión</button>
                 </div>
             </div>
@@ -193,6 +194,7 @@
 
     <!-- Modals Container: All modals are injected via modals-html.js to keep index.html clean -->
     <div id="modals-outlet"></div>
+    <div id="app-update-modal" class="modal"></div>
 
     <div class="fab-container">
         <button id="open-db-modal" class="fab" title="Añadir alimento a la lista">+</button>
@@ -203,7 +205,7 @@
     <datalist id="mineral-suggestions"></datalist>
 
     <script type="module" src="script.js"></script>
-    <!-- Aviso de nueva versión de la app Android -->
+    <!-- Actualizaciones de la app Android -->
     <script type="module" src="app-update.js"></script>
 </body>
 </html>

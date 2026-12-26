@@ -4,7 +4,7 @@
 # pestaña "Actions" > "App Android" > "Run workflow").
 # El APK queda en: https://github.com/Alckxyz/NutriTrack/releases/tag/android-latest
 #
-# El teléfono recibe los cambios al instalar el APK nuevo (Ajustes > Buscar actualización).
+# El teléfono recibe los cambios al instalar el APK nuevo (foto de perfil > Buscar actualización, o el aviso diario).
 
 name: App Android
 

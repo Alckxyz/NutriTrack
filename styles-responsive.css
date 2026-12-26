@@ -260,45 +260,43 @@
     }
 }
 
-/* Celular: Ajustes es solo una tuerca arriba a la derecha (junto a la foto de perfil)
-   y Alimentos, Recetas y Peso van en una sola línea */
+/* Celular: los ajustes de cada pestaña son una tuerca dentro de ella, debajo de
+   Calorías/Ejercicios, para que se vea que son distintos */
 @media (max-width: 600px) {
     #calories-tools {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr)) 42px;
     }
 
     #settings-btn,
     #exercise-settings-btn {
-        position: absolute;
-        top: 4px;
-        right: 48px; /* a la izquierda de la foto de perfil */
-        width: 40px;
-        height: 40px !important;
         padding: 0 !important;
         font-size: 0 !important; /* oculta el texto "Ajustes" */
         display: flex;
         align-items: center;
         justify-content: center;
-        border-radius: 50%;
-        background: transparent;
-        border: none;
-        z-index: 5;
     }
     #settings-btn::before,
     #exercise-settings-btn::before {
         content: '⚙️';
-        font-size: 1.35rem;
+        font-size: 1.2rem;
         line-height: 1;
     }
-    /* Sin sesión iniciada no hay foto: la tuerca va pegada a la derecha */
-    header:has(#user-profile.hidden) #settings-btn,
-    header:has(#user-profile.hidden) #exercise-settings-btn {
-        right: 8px;
-    }
 
-    /* En Ejercicios el grupo queda vacío al sacar la tuerca: que no ocupe espacio */
+    /* En Ejercicios no hay más botones en la cabecera: la tuerca baja a la línea de
+       "Mis Rutinas", a la derecha, y el grupo no ocupa espacio */
     #exercises-tools {
         display: contents;
+    }
+    #exercise-settings-btn {
+        position: absolute;
+        top: calc(100% + 0.5rem);
+        right: 0.5rem;
+        width: 42px;
+        height: 38px !important;
+    }
+    #exercises-view .section-header > div:first-child {
+        min-height: 38px;
+        padding-right: 50px;
     }
 }
 
