@@ -46,35 +46,6 @@ export const foodModals = `
         </div>
     </div>
 
-    <!-- Modal for pasting food text -->
-    <div id="paste-modal" class="modal">
-        <div class="modal-content">
-            <span class="close-btn">&times;</span>
-            <h2 data-t="paste_food">${t('paste_food')}</h2>
-            <p style="font-size: 0.85rem; color: var(--text-light); margin-bottom: 0.5rem;">
-                Pega el texto generado por una IA o desde una base de datos.
-            </p>
-            <button id="copy-prompt-btn" class="secondary-btn" style="width: 100%; margin-bottom: 1rem; font-size: 0.75rem; border: 1px solid var(--secondary); color: var(--secondary);" data-t="copy_prompt_btn">${t('copy_prompt_btn')}</button>
-            <div class="paste-example-container" style="background: #111; padding: 10px; border-radius: 6px; margin-bottom: 1rem; border: 1px dashed #444;">
-                <span style="font-size: 0.7rem; color: var(--secondary); display: block; margin-bottom: 4px;" data-t="paste_example_title">${t('paste_example_title')}:</span>
-                <pre style="font-size: 0.7rem; color: #888; margin: 0; line-height: 1.2;">Arroz (cocido)
-Proteína: 4.3
-Carbohidratos: 44.8
-Grasas: 0.5
-Fibra: 0.6
-Unidades:
-g: 160
-taza: 1
-Vitaminas:
-Vit B3: 0.6
-Minerales:
-Potasio: 56</pre>
-            </div>
-            <textarea id="paste-area" placeholder="Pegar aquí..." style="width: 100%; height: 180px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 1rem; font-family: monospace;"></textarea>
-            <button id="confirm-paste-btn" class="primary-btn" style="width: 100%;" data-t="confirm">${t('confirm')}</button>
-        </div>
-    </div>
-
     <!-- Buscar alimentos en USDA y Open Food Facts -->
     <div id="external-food-modal" class="modal">
         <div class="modal-content">

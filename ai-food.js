@@ -2,11 +2,11 @@
 //
 // Cada usuario pone su propia clave gratuita de Google AI Studio. Se guarda en su cuenta
 // (nunca en el código) y solo se envía a Google.
-// La respuesta usa el mismo formato que "Pegar alimento", así que la lee el mismo lector.
+// La misma instrucción se puede copiar para otra IA: su respuesta pegada la lee el mismo lector.
 
 import { state } from './state.js';
 import * as FB from './firebase-config.js';
-import { AI_PROMPT } from './database-paste-logic.js';
+import { AI_PROMPT } from './ai-prompt.js';
 import { parsePastedFood, exceedsBaseAmount } from './food-paste-parser.js';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -114,13 +114,20 @@ async function shrinkPhoto(file) {
     return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
 }
 
+/** Instrucción completa, para Gemini o para copiarla en otra IA. */
+export const buildPrompt = (text, photo) =>
+    AI_PROMPT + (photo ? PHOTO_RULES : '') + (text ? `\n\nALIMENTO:\n${text}` : '');
+
 /** Alimento listo para el formulario, a partir de un texto, de una foto o de los dos. */
 export async function askFood({ text, photo, signal }) {
-    const wanted = text ? `\n\nALIMENTO:\n${text}` : '';
-    const parts = [{ text: AI_PROMPT + (photo ? PHOTO_RULES : '') + wanted }];
+    const parts = [{ text: buildPrompt(text, photo) }];
     if (photo) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await shrinkPhoto(photo) } });
 
-    const answer = await ask(parts, signal);
+    return readAnswer(await ask(parts, signal), photo);
+}
+
+/** Lee la respuesta de Gemini o la que se pega de otra IA. */
+export function readAnswer(answer, photo) {
     const food = parsePastedFood(answer);
     if (!food) throw new AiError('unreadable', answer.slice(0, 200));
     if (exceedsBaseAmount(food)) throw new AiError('mismatch', answer.slice(0, 200));

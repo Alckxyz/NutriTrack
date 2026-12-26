@@ -1,4 +1,4 @@
-// Lee el texto que devuelve una IA (ver AI_PROMPT en database-paste-logic.js).
+// Lee el texto que devuelve una IA (ver AI_PROMPT en ai-prompt.js).
 // Tolera los descuidos habituales: negritas, viñetas, comas decimales, unidades
 // junto al número, saludos antes del nombre y nombres de nutrientes distintos.
 import { findNutrient } from './nutrient-names.js';

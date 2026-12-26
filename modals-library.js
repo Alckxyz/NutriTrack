@@ -10,7 +10,6 @@ export const libraryModals = `
                 <button type="button" id="external-search-btn" class="secondary-btn" data-t="external_search_btn">${t('external_search_btn')}</button>
                 <button type="button" id="scan-barcode-btn" class="secondary-btn" data-t="external_scan_btn">${t('external_scan_btn')}</button>
                 <button type="button" id="ai-food-btn" class="secondary-btn" data-t="ai_fill_btn">${t('ai_fill_btn')}</button>
-                <button type="button" id="paste-food-btn" class="secondary-btn" data-t="paste_food">${t('paste_food')}</button>
             </div>
             <p id="db-source-note" class="db-source-note hidden"></p>
             <form id="new-food-form">

@@ -5,7 +5,6 @@ import { t } from './i18n.js';
 import * as Nutrients from './nutrient-utils.js';
 import * as RecipesLogic from './recipes-logic.js';
 import { handleNewFoodSubmit, deleteFromDatabase } from './database-actions.js';
-import { handlePasteFood, AI_PROMPT } from './database-paste-logic.js';
 import { initExternalFoods } from './external-foods-ui.js';
 import { initAiFood } from './ai-food-ui.js';
 
@@ -16,28 +15,6 @@ export function initDatabaseUI(refreshUI) {
     barcodeInput().oninput = (e) => { e.target.dataset.own = '1'; };
     initExternalFoods({ fillForm: openDbModalWithData, showOwn: showInLibrary });
     initAiFood({ fillForm: openDbModalWithData });
-
-    dom.pasteFoodBtn.onclick = () => {
-        dom.pasteArea.value = '';
-        dom.pasteModal.style.display = 'block';
-        setTimeout(() => { dom.pasteArea.focus(); dom.pasteArea.select(); }, 10);
-    };
-
-    dom.confirmPasteBtn.onclick = () => handlePasteFood(refreshUI, refreshLibrary);
-
-    dom.copyPromptBtn.onclick = () => {
-        navigator.clipboard.writeText(AI_PROMPT).then(() => {
-            const originalText = dom.copyPromptBtn.textContent;
-            dom.copyPromptBtn.textContent = t('prompt_copied');
-            dom.copyPromptBtn.style.background = 'rgba(129, 199, 132, 0.2)';
-            setTimeout(() => {
-                dom.copyPromptBtn.textContent = originalText;
-                dom.copyPromptBtn.style.background = '';
-            }, 2000);
-        }).catch(err => {
-            console.error('Failed to copy: ', err);
-        });
-    };
 
     dom.librarySearchInput.oninput = () => refreshLibrary();
     dom.librarySortSelect.onchange = (e) => {
@@ -107,7 +84,11 @@ export function openDbModalWithData(food) {
     Object.entries(food.minerals).forEach(([n, v]) => Nutrients.addNutrientRowToContainer('db-minerals-container', n, v, 'mineral-suggestions'));
     barcodeInput().value = (food.scanned ? '' : typed) || food.barcode || '';
     if (food.scanned || typed) barcodeInput().dataset.own = '1';
-    setSourceNote(t('external_note_' + food.origin).replace('{code}', food.barcode));
+    const same = (a, b) => (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase();
+    const repeated = state.user && state.foodList.some(f =>
+        f.ownerId === state.user.uid && same(f.name, food.name) && same(f.brand, food.brand));
+    setSourceNote((repeated ? '⚠️ ' + t('food_repeated') + ' ' : '')
+        + t('external_note_' + food.origin).replace('{code}', food.barcode));
 }
 
 export function openDbModalForAdd() {

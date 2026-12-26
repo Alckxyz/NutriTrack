@@ -110,6 +110,18 @@ export const settingsModals = `
                 <p id="ai-food-status" class="ai-status" role="status"></p>
                 <button type="submit" id="ai-food-submit" class="primary-btn" data-t="ai_submit">${t('ai_submit')}</button>
             </form>
+            <details class="ai-guide ai-other">
+                <summary data-t="ai_other_title">${t('ai_other_title')}</summary>
+                <ol class="ai-steps">
+                    <li data-t="ai_other_1">${t('ai_other_1')}</li>
+                    <li data-t="ai_other_2">${t('ai_other_2')}</li>
+                    <li data-t="ai_other_3">${t('ai_other_3')}</li>
+                </ol>
+                <button type="button" id="ai-copy-prompt" class="secondary-btn" data-t="ai_copy_prompt">${t('ai_copy_prompt')}</button>
+                <textarea id="ai-paste-area" rows="6" aria-label="${t('ai_paste_placeholder')}" placeholder="${t('ai_paste_placeholder')}" data-t-placeholder="ai_paste_placeholder"></textarea>
+                <p id="ai-paste-status" class="ai-status" role="status"></p>
+                <button type="button" id="ai-paste-submit" class="primary-btn" data-t="ai_paste_submit">${t('ai_paste_submit')}</button>
+            </details>
         </div>
     </div>
 

@@ -23,7 +23,7 @@
 }
 
 /* Top layer modals (Tools and pickers that overlap editors) */
-#paste-modal, #food-modal, #recipe-details-modal, #external-food-modal, #scan-modal, #ai-food-modal, #ai-key-modal {
+#food-modal, #recipe-details-modal, #external-food-modal, #scan-modal, #ai-food-modal, #ai-key-modal {
     z-index: 1300;
 }
 
@@ -168,6 +168,10 @@
     color: var(--secondary);
 }
 
+#ai-food-btn {
+    grid-column: 1 / -1;
+}
+
 .db-source-note {
     margin: -0.75rem 0 1rem;
     padding: 8px 10px;
@@ -285,7 +289,7 @@
     color: var(--secondary);
 }
 
-#ai-food-submit, #ai-key-save, #ai-key-delete {
+#ai-food-submit, #ai-key-save, #ai-key-delete, #ai-copy-prompt, #ai-paste-submit {
     width: 100%;
 }
 
@@ -325,6 +329,22 @@
     margin-bottom: 0;
     font-size: 0.8rem;
     color: var(--text-light);
+}
+
+.ai-other {
+    margin-bottom: 0;
+}
+
+#ai-paste-area {
+    width: 100%;
+    margin-top: 0.75rem;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text);
+    font-family: monospace;
+    resize: vertical;
 }
 
 .ai-guide-link {

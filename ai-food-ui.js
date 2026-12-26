@@ -3,7 +3,7 @@
 import { state, isUserDataReady } from './state.js';
 import { t } from './i18n.js';
 import { showToast } from './utils.js';
-import { getKey, setKey, checkKey, askFood } from './ai-food.js';
+import { getKey, setKey, checkKey, askFood, buildPrompt, readAnswer } from './ai-food.js';
 
 const $ = (id) => document.getElementById(id);
 const isOpen = (modal) => modal.style.display === 'block';
@@ -11,7 +11,7 @@ const isOpen = (modal) => modal.style.display === 'block';
 let fillForm = null;
 let photo = null;
 let pending = null;          // consulta en marcha
-let continueToFood = false;  // la clave se pidió al ir a rellenar un alimento
+let continueToFood = false;  // la clave se pidió al ir a consultar un alimento
 
 export function initAiFood(callbacks) {
     ({ fillForm } = callbacks);
@@ -22,7 +22,7 @@ export function initAiFood(callbacks) {
         else if (!isUserDataReady()) showToast('⏳ ' + t('ai_loading_account'));
         else action();
     };
-    $('ai-food-btn').onclick = withAccount(() => (getKey() ? openFood() : openKey(true)));
+    $('ai-food-btn').onclick = openFood; // pegar la respuesta de otra IA no necesita clave
     $('ai-settings-btn').onclick = withAccount(() => openKey(false));
 
     $('ai-key-form').onsubmit = (e) => { e.preventDefault(); saveKey(); };
@@ -46,7 +46,10 @@ export function initAiFood(callbacks) {
         };
     }
     $('ai-photo-remove').onclick = () => setPhoto(null);
-    $('ai-food-form').onsubmit = (e) => { e.preventDefault(); fill(); };
+    const consult = withAccount(fill);
+    $('ai-food-form').onsubmit = (e) => { e.preventDefault(); consult(); };
+    $('ai-copy-prompt').onclick = copyPrompt;
+    $('ai-paste-submit').onclick = fillFromPaste;
 
     // Cerrar la ventana de cualquier forma cancela la consulta
     const modal = $('ai-food-modal');
@@ -82,7 +85,7 @@ async function saveKey() {
         showToast('✅ ' + t('ai_key_saved'));
         if (!isOpen($('ai-key-modal'))) return;
         $('ai-key-modal').style.display = 'none';
-        if (continueToFood) openFood();
+        if (continueToFood) fill();
     } catch (err) {
         console.warn('Gemini key check failed', err.code);
         setStatus('ai-key-status', errorText(err));
@@ -98,6 +101,8 @@ function openFood() {
     $('ai-food-text').value = [$('db-name').value, $('db-brand').value].map(s => s.trim()).filter(Boolean).join(' ');
     setPhoto(null);
     setStatus('ai-food-status', '');
+    $('ai-paste-area').value = '';
+    setStatus('ai-paste-status', '');
     $('ai-food-modal').style.display = 'block';
 }
 
@@ -113,6 +118,7 @@ async function fill() {
     if (pending) return;
     const text = $('ai-food-text').value.trim();
     if (!text && !photo) return setStatus('ai-food-status', t('ai_need_input'));
+    if (!getKey()) return openKey(true);
 
     const request = pending = new AbortController();
     const button = $('ai-food-submit');
@@ -121,9 +127,7 @@ async function fill() {
     try {
         const food = await askFood({ text, photo, signal: request.signal });
         if (request.signal.aborted) return;
-        food.brand ||= $('db-brand').value.trim();
-        $('ai-food-modal').style.display = 'none';
-        fillForm(food);
+        useFood(food);
     } catch (err) {
         if (request.signal.aborted) return;
         console.warn('Gemini failed', err);
@@ -131,6 +135,35 @@ async function fill() {
     } finally {
         pending = null;
         button.disabled = false;
+    }
+}
+
+function useFood(food) {
+    food.brand ||= $('db-brand').value.trim();
+    $('ai-food-modal').style.display = 'none';
+    fillForm(food);
+}
+
+// ---------- Otra IA, sin clave ----------
+
+async function copyPrompt() {
+    try {
+        await navigator.clipboard.writeText(buildPrompt($('ai-food-text').value.trim(), photo));
+        setStatus('ai-paste-status', '✅ ' + t('ai_prompt_copied'));
+    } catch (err) {
+        console.error('Prompt copy failed', err);
+        setStatus('ai-paste-status', t('ai_copy_error'));
+    }
+}
+
+function fillFromPaste() {
+    const answer = $('ai-paste-area').value.trim();
+    if (!answer) return setStatus('ai-paste-status', t('ai_paste_empty'));
+    try {
+        useFood(readAnswer(answer, photo));
+    } catch (err) {
+        if (!err.code) throw err;
+        setStatus('ai-paste-status', t(err.code === 'mismatch' ? 'paste_mismatch_msg' : 'paste_invalid_msg'));
     }
 }
 
