@@ -183,6 +183,7 @@ export async function persistActiveWorkout() {
 /** Clave de Gemini: vale la de la cuenta. La versión 1.0.28 la guardaba solo en el dispositivo: se sube una vez. */
 function syncGeminiKey(uid, data, fromCache) {
     state.geminiKey = data?.geminiKey || '';
+    state.geminiUsage = data?.geminiUsage || null; // ver remainingUses en ai-food.js
     const oldPlace = 'nutritrack-gemini-key:' + uid;
     try {
         const old = localStorage.getItem(oldPlace);
@@ -205,6 +206,7 @@ export async function loadUserData(user, refreshUI, { keepScreen = false, onRead
     if (!keepScreen) Object.assign(state, createDefaultUserData());
     state.user = user;
     state.geminiKey = '';
+    state.geminiUsage = null;
     _rawFoods.personal = [];
     savedFields = null;
     savedDays = {};

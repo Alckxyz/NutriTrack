@@ -317,6 +317,14 @@
     animation: security-spin 0.8s linear infinite;
 }
 
+.ai-usage {
+    margin: 0.75rem 0;
+}
+
+.ai-usage a {
+    color: var(--secondary);
+}
+
 .ai-steps {
     margin: 0 0 1rem;
     padding-left: 1.25rem;

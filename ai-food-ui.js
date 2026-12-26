@@ -3,7 +3,7 @@
 import { state, isUserDataReady } from './state.js';
 import { t } from './i18n.js';
 import { showToast } from './utils.js';
-import { getKey, setKey, checkKey, askFood, buildPrompt, readAnswer } from './ai-food.js';
+import { getKey, setKey, checkKey, askFood, buildPrompt, readAnswer, remainingUses } from './ai-food.js';
 
 const $ = (id) => document.getElementById(id);
 const isOpen = (modal) => modal.style.display === 'block';
@@ -70,6 +70,7 @@ function openKey(thenFood) {
     $('ai-key-delete').classList.toggle('hidden', !getKey());
     setStatus('ai-key-status', getKey() ? t('ai_key_saved_here') : '');
     $('ai-key-modal').querySelector('details').open = !getKey(); // con clave ya puesta no hace falta
+    showUsage();
     $('ai-key-modal').style.display = 'block';
 }
 
@@ -108,6 +109,7 @@ function openFood() {
     setStatus('ai-food-status', '');
     $('ai-paste-area').value = '';
     setStatus('ai-paste-status', '');
+    showUsage();
     $('ai-food-modal').style.display = 'block';
 }
 
@@ -144,7 +146,20 @@ async function fill() {
         pending = null;
         setBusy('ai-food-submit', false, 'ai_submit');
         $('ai-food-cancel').classList.add('hidden');
+        showUsage();
     }
+}
+
+/** Consultas gratuitas que quedan hoy, en la ventana de rellenar y en la de la clave. */
+function showUsage() {
+    const { best, basic, renews } = remainingUses();
+    const text = t(best + basic ? 'ai_uses_left' : 'ai_uses_none')
+        .replace('{total}', best + basic).replace('{best}', best).replace('{basic}', basic)
+        .replace('{time}', renews.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+    document.querySelectorAll('.ai-usage').forEach(box => {
+        box.classList.toggle('hidden', !getKey());
+        box.querySelector('span').textContent = text;
+    });
 }
 
 function useFood(food) {

@@ -12,6 +12,8 @@ import { parsePastedFood, exceedsBaseAmount } from './food-paste-parser.js';
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 // Los dos tienen uso gratuito. El segundo entra si el primero está saturado o sin cupo.
 const MODELS = ['gemini-flash-latest', 'gemini-3.5-flash-lite'];
+// Consultas gratuitas al día de cada uno. Si Google las cambia, se aprende del error al llegar al límite.
+const DAILY_LIMITS = [20, 500];
 const TIMEOUT = 45000;
 const PHOTO_SIDE = 1600;
 
@@ -42,8 +44,10 @@ export const getKey = () => state.geminiKey || '';
 
 /** Guarda la clave en la cuenta ('' la borra de todos los dispositivos). */
 export async function setKey(key) {
+    const changed = key !== getKey();
     await FB.setDoc(FB.doc(FB.db, 'users', state.user.uid), { geminiKey: key }, { merge: true });
     state.geminiKey = key;
+    if (changed) saveUsage({}); // otra clave suele ser otro proyecto de Google, con su propio cupo
 }
 
 /** Comprueba la clave sin gastar cupo. Lanza AiError si no sirve. */
@@ -51,7 +55,58 @@ export async function checkKey(key) {
     await request('?pageSize=1', key);
 }
 
+// ---------- Usos que quedan ----------
+
+// La API de Gemini no dice cuántos quedan: se cuentan aquí y se guardan en la cuenta, para
+// sumar los de todos los dispositivos. Es aproximado (no ve lo que se use fuera de la app).
+// state.geminiUsage = { day, used: { modelo: n }, limits: { modelo: n } }
+
+const pacific = (options) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', ...options });
+/** Día de Google: el cupo se renueva a medianoche, hora del Pacífico. */
+const googleDay = () => pacific({ year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+function todayUsage() {
+    const { day, used = {}, limits = {} } = state.geminiUsage || {};
+    return { day: googleDay(), used: day === googleDay() ? { ...used } : {}, limits: { ...limits } };
+}
+
+function saveUsage(usage) {
+    state.geminiUsage = usage;
+    // updateDoc cambia el campo entero; setDoc con merge mezclaría los días
+    FB.updateDoc(FB.doc(FB.db, 'users', state.user.uid), { geminiUsage: usage })
+        .catch(err => console.warn('Gemini usage not saved:', err));
+}
+
+function countUse(model) {
+    const usage = todayUsage();
+    usage.used[model] = (usage.used[model] || 0) + 1;
+    saveUsage(usage);
+}
+
+/** Google avisa de que se acabó el cupo del día: su dato vale más que la cuenta propia. */
+function markExhausted(model, detail) {
+    if (!/PerDay/i.test(detail)) return; // también hay un límite por minuto
+    const usage = todayUsage();
+    const real = Number(/"quotaValue":\s*"?(\d+)/.exec(detail)?.[1]);
+    if (real > 0) usage.limits[model] = real;
+    usage.used[model] = usage.limits[model] ?? DAILY_LIMITS[MODELS.indexOf(model)];
+    saveUsage(usage);
+}
+
+/** { best, basic, renews }: consultas que quedan hoy con cada modelo y hora local en que se renuevan. */
+export function remainingUses() {
+    const { used, limits } = todayUsage();
+    const [best, basic] = MODELS.map((m, i) => Math.max(0, (limits[m] ?? DAILY_LIMITS[i]) - (used[m] || 0)));
+    const now = new Date();
+    const part = Object.fromEntries(pacific({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+        .formatToParts(now).map(p => [p.type, Number(p.value)]));
+    const renews = new Date(now.getTime() + (24 * 60 - part.hour * 60 - part.minute) * 60000);
+    return { best, basic, renews };
+}
+
 // ---------- Consulta ----------
+
+const TIMED_OUT = 'timed out';
 
 async function request(path, key, body, signal) {
     const controller = new AbortController();
@@ -74,7 +129,7 @@ async function request(path, key, body, signal) {
         throw new AiError('failed', `${res.status} ${detail}`);
     } catch (err) {
         if (err instanceof AiError || signal?.aborted) throw err;
-        throw new AiError(controller.signal.aborted ? 'busy' : 'offline', err.message);
+        throw controller.signal.aborted ? new AiError('busy', TIMED_OUT) : new AiError('offline', err.message);
     } finally {
         clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
@@ -85,11 +140,16 @@ async function ask(parts, signal) {
     const body = { contents: [{ role: 'user', parts }], generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } };
     let firstError = null;
     for (const model of MODELS) {
+        signal?.throwIfAborted(); // se canceló antes de enviarla: no se gasta
         try {
             const data = await request(`/${model}:generateContent`, getKey(), body, signal);
+            countUse(model);
             const answer = data.candidates?.[0]?.content?.parts || [];
             return answer.filter(p => !p.thought).map(p => p.text || '').join('');
         } catch (err) {
+            // Google ya la había recibido: cuenta aunque no se espere la respuesta
+            if (signal?.aborted || err.message.endsWith(TIMED_OUT)) countUse(model);
+            if (err.code === 'limit') markExhausted(model, err.message);
             if (!['limit', 'busy'].includes(err.code)) throw err;
             firstError ||= err;
         }

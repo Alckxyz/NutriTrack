@@ -110,6 +110,7 @@ export const settingsModals = `
                 <p id="ai-food-status" class="ai-status" role="status"></p>
                 <button type="submit" id="ai-food-submit" class="primary-btn" data-t="ai_submit">${t('ai_submit')}</button>
                 <button type="button" id="ai-food-cancel" class="secondary-btn hidden" data-t="ai_cancel">${t('ai_cancel')}</button>
+                <p class="ai-usage external-help hidden"><span></span> <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener" data-t="ai_uses_link">${t('ai_uses_link')}</a></p>
             </form>
             <details class="ai-guide ai-other">
                 <summary data-t="ai_other_title">${t('ai_other_title')}</summary>
@@ -132,6 +133,7 @@ export const settingsModals = `
             <span class="close-btn">&times;</span>
             <h2 data-t="ai_key_title">${t('ai_key_title')}</h2>
             <p class="external-help" data-t="ai_key_intro">${t('ai_key_intro')}</p>
+            <p class="ai-usage external-help hidden"><span></span> <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener" data-t="ai_uses_link">${t('ai_uses_link')}</a></p>
             <details class="ai-guide" open>
                 <summary data-t="ai_guide_title">${t('ai_guide_title')}</summary>
                 <ol class="ai-steps">
