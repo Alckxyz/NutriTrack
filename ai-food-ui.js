@@ -2,7 +2,7 @@
 
 import { state, isUserDataReady } from './state.js';
 import { t } from './i18n.js';
-import { showToast } from './utils.js';
+import { showToast, confirmAction } from './utils.js';
 import { getKey, setKey, checkKey, askFood, buildPrompt, readAnswer, remainingUses } from './ai-food.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,6 +13,7 @@ const SLOW_MS = 10000; // a partir de aquí se avisa de que sigue buscando
 let fillForm = null;
 let photo = null;
 let pending = null;          // consulta en marcha
+let askingCancel = false;    // se está preguntando si cancelarla
 let continueToFood = false;  // la clave se pidió al ir a consultar un alimento
 
 export function initAiFood(callbacks) {
@@ -50,16 +51,19 @@ export function initAiFood(callbacks) {
     $('ai-photo-remove').onclick = () => setPhoto(null);
     const consult = withAccount(fill);
     $('ai-food-form').onsubmit = (e) => { e.preventDefault(); consult(); };
-    $('ai-food-cancel').onclick = () => {
-        pending?.abort();
-        setStatus('ai-food-status', t('ai_cancelled')); // lo escrito y la foto se quedan
-    };
+    $('ai-food-cancel').onclick = () => askCancel();
     $('ai-copy-prompt').onclick = copyPrompt;
     $('ai-paste-submit').onclick = fillFromPaste;
 
-    // Cerrar la ventana de cualquier forma cancela la consulta
+    // Durante una consulta la ventana no se cierra (ni con la x, ni tocando fuera, ni con Escape
+    // o Atrás) hasta que se confirma. Se vuelve a mostrar antes de que llegue a verse cerrada.
     const modal = $('ai-food-modal');
-    new MutationObserver(() => { if (!isOpen(modal)) pending?.abort(); }).observe(modal, { attributes: true, attributeFilter: ['style'] });
+    new MutationObserver(() => {
+        if (isOpen(modal) || !pending) return;
+        $('db-modal').style.display = 'block'; // Escape cierra todas
+        modal.style.display = 'block';
+        askCancel(true);
+    }).observe(modal, { attributes: true, attributeFilter: ['style'] });
 }
 
 // ---------- Clave ----------
@@ -131,6 +135,7 @@ async function fill() {
     document.activeElement?.blur(); // en el celular, el teclado taparía el aviso
     setBusy('ai-food-submit', true, 'ai_searching');
     $('ai-food-cancel').classList.remove('hidden');
+    $('ai-paste-submit').disabled = true;
     setStatus('ai-food-status', t('ai_thinking'));
     const slow = setTimeout(() => setStatus('ai-food-status', t('ai_slow')), SLOW_MS);
     try {
@@ -143,10 +148,31 @@ async function fill() {
         setStatus('ai-food-status', errorText(err));
     } finally {
         clearTimeout(slow);
-        pending = null;
+        if (pending === request) pending = null;
+        // Llegó la respuesta antes de que decidiera: la pregunta ya no hace falta
+        if (askingCancel) $('confirm-modal').style.display = 'none';
         setBusy('ai-food-submit', false, 'ai_submit');
         $('ai-food-cancel').classList.add('hidden');
+        $('ai-paste-submit').disabled = false;
         showUsage();
+    }
+}
+
+/** Pregunta antes de cancelar. Mientras se decide, la consulta sigue. closing: se quería cerrar la ventana. */
+async function askCancel(closing = false) {
+    const request = pending;
+    if (!request || askingCancel) return;
+    askingCancel = true;
+    const yes = await confirmAction(t('ai_cancel_confirm'), t('ai_cancel_title'),
+        { okText: t('ai_cancel_yes'), cancelText: t('ai_cancel_no'), isDanger: true });
+    askingCancel = false;
+    if (!yes || pending !== request) return;
+    request.abort();
+    pending = null;
+    setStatus('ai-food-status', t('ai_cancelled')); // lo escrito y la foto se quedan
+    if (closing) {
+        $('ai-food-modal').style.display = 'none';
+        showToast('⚠️ ' + t('ai_cancelled'));
     }
 }
 
