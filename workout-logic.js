@@ -16,12 +16,7 @@ export function initWorkoutLogic(refreshUI) {
     if (cancelBtn) {
         cancelBtn.onclick = async () => {
             if (await Utils.confirmAction("¿Descartar entrenamiento por completo? Se perderá el progreso de esta sesión.", "Descartar", { okText: "Descartar", isDanger: true })) {
-                state.activeWorkout = null;
-                persistActiveWorkout();
-                // Si había un descanso o un ejercicio por tiempo en marcha, se para
-                stopAnyTimer();
-                document.getElementById('workout-session-modal').style.display = 'none';
-                if (refreshUI) refreshUI();
+                discardWorkout(refreshUI);
             }
         };
     }
@@ -68,11 +63,36 @@ function stopAnyTimer() {
     import('./exercise-timer.js').then(m => m.cancelTimer()).catch(err => console.warn('No se pudo parar el cronómetro', err));
 }
 
-/** Guarda el entrenamiento en el historial y lo cierra, sin pedir confirmación. */
+/** Cierra el entreno en curso sin guardarlo. */
+function discardWorkout(refreshUI) {
+    const routineId = state.activeWorkout?.routineId;
+    state.activeWorkout = null;
+    persistActiveWorkout();
+    if (routineId) resetRoutineSeries(routineId, null, true);
+    // Si había un descanso o un ejercicio por tiempo en marcha, se para
+    stopAnyTimer();
+    document.getElementById('workout-session-modal').style.display = 'none';
+    if (refreshUI) refreshUI();
+}
+
+/**
+ * Guarda el entrenamiento en el historial y lo cierra, sin pedir confirmación.
+ * Si no tiene ninguna serie con datos no se guarda: se ofrece descartarlo.
+ */
 export async function finishWorkout(refreshUI) {
     if (!state.activeWorkout || isFinishing) return;
     if (!state.user || !state.user.uid) {
         alert("Espera a que cargue la sesión o inicia sesión para guardar.");
+        return;
+    }
+    const current = state.activeWorkout;
+    const hasSets = (current.exercises || []).some(ex =>
+        (ex?.sets || []).some(s => Number(s?.reps) > 0 || Number(s?.weightKg) > 0));
+    if (!hasSets) {
+        const discard = await Utils.confirmAction(
+            'No has anotado ninguna serie, así que no hay nada que guardar. ¿Quieres descartar este entreno?',
+            'Entreno vacío', { okText: 'Descartar', cancelText: 'Seguir entrenando', isDanger: true });
+        if (discard && state.activeWorkout === current) discardWorkout(refreshUI);
         return;
     }
     isFinishing = true;

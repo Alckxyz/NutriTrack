@@ -1,6 +1,6 @@
 import { state } from './state.js';
 import { t } from './i18n.js';
-import { escapeHtml } from './utils.js';
+import { escapeHtml, weightText } from './utils.js';
 import { comparableLogs, setScore, sessionScore } from './progression-utils.js';
 import { calculateExerciseSuggestion, formatNumber } from './exercise-suggestion.js';
 
@@ -13,8 +13,8 @@ export function getExerciseItemHTML(ex, routine, state) {
         const lastEx = groupLogs[0].ex;
         if (lastEx && lastEx.sets && lastEx.sets.length > 0) {
             const topSet = lastEx.sets.reduce((prev, curr) => setScore(lastEx, curr) > setScore(lastEx, prev) ? curr : prev);
-            const weightText = (Number(topSet.weightKg) || 0) > 0 ? `${topSet.weightKg}kg x ` : '';
-            lastTopSetHtml = `<div style="font-size:0.65rem; color:var(--primary); margin-top:2px;">${t('last_top_set')}: ${weightText}${topSet.reps}</div>`;
+            const weightPart = (Number(topSet.weightKg) || 0) > 0 ? `${weightText(topSet.weightKg, lastEx.weightUnit || ex.weightUnit)} x ` : '';
+            lastTopSetHtml = `<div style="font-size:0.65rem; color:var(--primary); margin-top:2px;">${t('last_top_set')}: ${weightPart}${topSet.reps}</div>`;
         }
         if (groupLogs.length >= 3) {
             // Antes usaba peso × reps y los ejercicios sin peso salían siempre "estancados"

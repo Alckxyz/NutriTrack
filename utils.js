@@ -92,6 +92,12 @@ export function uuidv4() {
     );
 }
 
+/** Peso de una serie con su unidad: "20kg" o "3 placas". */
+export function weightText(weight, unit) {
+    if (unit !== 'plates') return `${weight}kg`;
+    return `${weight} ${Number(weight) === 1 ? 'placa' : 'placas'}`;
+}
+
 let pendingConfirmResolve = null;
 
 /**

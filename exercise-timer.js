@@ -237,6 +237,8 @@ export function playCelebrationSound(volume) {
  */
 export function startTimer(config, type = 'sets', onFinishCallback = null) {
     if (!state.timerEnabled && type !== 'exercise') return;
+    // Ejercicio sin descanso: no hay nada que contar ni alarma que sonar
+    if (type !== 'exercise' && config === 0) return cancelTimer();
     
     const timerUI = document.getElementById('rest-timer-ui');
     const display = document.getElementById('timer-display');

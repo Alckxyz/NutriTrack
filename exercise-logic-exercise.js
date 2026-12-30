@@ -37,6 +37,12 @@ function setTimeFieldsVisible(visible) {
     document.querySelectorAll('#time-mode-group, #prep-time-group').forEach(el => el.classList.toggle('hidden', !visible));
 }
 
+/** Descanso del formulario (en minutos) en segundos. 0 vale: sin descanso. */
+function restSeconds(input, fallback) {
+    const minutes = parseFloat(input.value);
+    return minutes >= 0 ? Math.round(minutes * 60) : fallback;
+}
+
 /** Segundos de preparación antes del cronómetro del ejercicio (0 = empieza directo). */
 function readPrepTime() {
     const val = parseInt(document.getElementById('ex-prep-time')?.value);
@@ -324,8 +330,8 @@ export async function handleExerciseSubmit(e, refreshUI) {
         stopDelay: readStopDelay(),
         loadMode: document.getElementById('ex-load-mode').value,
         loadMultiplier: document.getElementById('ex-load-mode').value === 'external_single' ? 2 : 1,
-        restBetweenSets: Math.round(parseFloat(dom.exRestSets.value) * 60) || 60,
-        restBetweenExercises: Math.round(parseFloat(dom.exRestExercises.value) * 60) || 120,
+        restBetweenSets: restSeconds(dom.exRestSets, 60),
+        restBetweenExercises: restSeconds(dom.exRestExercises, 120),
         updatedAt: FB.serverTimestamp()
     };
 

@@ -227,7 +227,7 @@ function renderHistoryList(history) {
         const isBodyweight = ex.loadMode === 'bodyweight';
         const isTime = ex.trackingMode === 'time';
         const setsHtml = ex.sets.map((s, i) => {
-            const weightPart = (isBodyweight || !(Number(s.weightKg) > 0)) ? '' : `${s.weightKg}kg x `;
+            const weightPart = (isBodyweight || !(Number(s.weightKg) > 0)) ? '' : `${Utils.weightText(s.weightKg, ex.weightUnit)} x `;
             const repsPart = `${s.reps}${isTime ? 's' : ''}`;
             const partialsPart = s.partialReps ? `<small style="color:var(--secondary); font-weight:bold;"> (+${s.partialReps}p)</small>` : '';
             return `<span style="background: rgba(var(--primary-rgb), 0.1); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(var(--primary-rgb), 0.2); white-space: nowrap; font-size: 0.75rem; color: var(--primary);"><small style="opacity:0.6; margin-right:3px;">${i+1}:</small>${weightPart}${repsPart}${partialsPart}</span>`;
@@ -271,8 +271,11 @@ async function openManualLogModal(logId = null) {
         const found = (r.exercises || []).find(e => (e.exerciseGroupId || e.id) === currentGroupId);
         if (found) targetExDef = found;
     });
-    const isTimeBased = targetExDef?.trackingMode === 'time';
-    const isPlates = targetExDef?.weightUnit === 'plates';
+    // Si no está en ninguna rutina, su nombre y configuración salen de "Mis Ejercicios"
+    if (!targetExDef) {
+        const lib = await import('./exercise-library.js');
+        targetExDef = lib.getLibrary().find(e => lib.groupOfEntry(e) === currentGroupId) || null;
+    }
 
     const modal = document.getElementById('manual-log-modal');
     const titleEl = document.getElementById('manual-log-title');
@@ -293,13 +296,19 @@ async function openManualLogModal(logId = null) {
     if (logId) {
         logData = state.workoutLogs.find(l => l.id === logId);
         exData = logData?.exercises.find(e => e.exerciseGroupId === currentGroupId);
+    }
+    // Al editar vale cómo se guardó esa sesión, aunque el ejercicio haya cambiado después
+    const isTimeBased = (exData?.trackingMode || targetExDef?.trackingMode) === 'time';
+    const isPlates = (exData?.weightUnit || targetExDef?.weightUnit) === 'plates';
+
+    if (logId) {
         titleEl.textContent = "Editar Sesión";
         dateIn.value = Utils.toLocalDateString(Utils.toLocalDate(logData.createdAt));
         notesIn.value = exData?.notes || '';
         const weightHeader = setsList.previousElementSibling?.children[0];
         const repsHeader = setsList.previousElementSibling?.children[2];
         if (weightHeader) weightHeader.textContent = isPlates ? 'Placas' : 'Peso';
-        if (repsHeader) repsHeader.textContent = (exData?.trackingMode === 'time' || isTimeBased) ? 'Seg' : 'Reps';
+        if (repsHeader) repsHeader.textContent = isTimeBased ? 'Seg' : 'Reps';
     } else {
         titleEl.textContent = "Registrar Sesión Pasada";
         dateIn.value = Utils.toLocalDateString();
@@ -398,16 +407,9 @@ async function openManualLogModal(logId = null) {
 
         if (sets.length === 0) return alert("Agrega al menos una serie.");
 
-        // Find exercise name from current group
-        let exName = "Ejercicio";
-        state.routines.forEach(r => {
-            const found = (r.exercises || []).find(e => (e.exerciseGroupId || e.id) === currentGroupId);
-            if (found) exName = found.name;
-        });
-
         const exerciseEntry = {
             exerciseId: exData?.exerciseId || currentGroupId,
-            exerciseName: exData?.exerciseName || exName,
+            exerciseName: exData?.exerciseName || targetExDef?.name || 'Ejercicio',
             exerciseGroupId: currentGroupId,
             sets: sets,
             notes: notes,
