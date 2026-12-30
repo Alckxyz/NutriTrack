@@ -33,9 +33,12 @@ export function getItemRatio(item, food) {
         return (amount * weightPerUnit) / getFoodBaseAmount(food);
     }
 
-    const amountInBase = amount * (CONVERSION_FACTORS[unit] || 1);
+    const factor = CONVERSION_FACTORS[unit] || 1;
     // Las recetas guardan nutrientes por porción
-    return isRecipe ? amountInBase : amountInBase / getFoodBaseAmount(food);
+    if (isRecipe) return amount * factor;
+    // La cantidad de referencia está en la unidad del alimento, que también puede ser oz, kg...
+    const baseFactor = CONVERSION_FACTORS[food.defaultUnit] || 1;
+    return (amount * factor) / (getFoodBaseAmount(food) * baseFactor);
 }
 
 /**

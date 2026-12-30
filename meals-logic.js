@@ -85,15 +85,7 @@ export function openAddFoodModal(mealId, refreshCallback) {
         unitSelector.onchange = () => {
             const food = state.foodList.find(f => f.id === currentSelectedFoodId);
             if (!food) return;
-            const val = unitSelector.value;
-            const amountLabel = document.getElementById('food-amount-label');
-            if (val === 'g' || val === 'ml') {
-                dom.foodAmountInput.value = 100;
-                if (amountLabel) amountLabel.textContent = t('amount_label');
-            } else {
-                dom.foodAmountInput.value = 1;
-                if (amountLabel) amountLabel.textContent = t('amount_label_generic');
-            }
+            proposeAmount(unitSelector.value);
         };
     }
 
@@ -103,6 +95,14 @@ export function openAddFoodModal(mealId, refreshCallback) {
     dom.foodAmountInput.value = 100;
     const amountLabel = document.getElementById('food-amount-label');
     if (amountLabel) amountLabel.textContent = t('amount_label');
+}
+
+/** Cantidad inicial según la unidad: 100 en gramos o mililitros, 1 en las demás (unidad, taza...). */
+function proposeAmount(unit) {
+    const isWeightOrVolume = unit === 'g' || unit === 'ml';
+    dom.foodAmountInput.value = isWeightOrVolume ? 100 : 1;
+    const amountLabel = document.getElementById('food-amount-label');
+    if (amountLabel) amountLabel.textContent = t(isWeightOrVolume ? 'amount_label' : 'amount_label_generic');
 }
 
 export function renderUnitSelector(food) {
@@ -147,7 +147,6 @@ export function renderUnitSelector(food) {
 
 export async function selectFoodForMeal(food) {
     currentSelectedFoodId = food.id;
-    const isRecipe = food.type === 'recipe';
     dom.selectedFoodName.textContent = food.name;
     
     // Hint no longer needed as conversions are removed
@@ -157,11 +156,7 @@ export async function selectFoodForMeal(food) {
     await fetchFoodConversions(food.id);
     renderUnitSelector(food);
 
-    if (isRecipe) {
-        dom.foodAmountInput.value = 1;
-    } else {
-        dom.foodAmountInput.value = 100;
-    }
+    proposeAmount(food.defaultUnit || (food.type === 'recipe' ? 'unit' : 'g'));
     
     // Switch views to show a dedicated "quantity window"
     const searchSection = document.getElementById('food-search-section');

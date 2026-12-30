@@ -2,6 +2,8 @@
 // Aquí solo se preparan y se revisan los datos: no lee ni escribe en Firebase.
 // Los archivos exportados con versiones anteriores de la app siguen sirviendo.
 
+import { isValidBarcode } from './barcode.js';
+
 const clean = (text) => String(text || '').trim();
 const sameText = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -84,6 +86,8 @@ export function planFoodImport(file, { ownFoods, foodConversions, uid, newId }) 
             data.defaultUnit = food.defaultUnit || 'g';
             const usualBase = ['g', 'ml'].includes(data.defaultUnit) ? 100 : 1;
             data.baseAmount = parseFloat(food.baseAmount) || usualBase;
+            const barcode = clean(food.barcode);
+            if (isValidBarcode(barcode)) data.barcode = barcode;
             // Tenía el mismo nombre que una receta: deja de serlo
             if (existing?.type === 'recipe') Object.assign(data, { type: 'standard', items: [] });
         }

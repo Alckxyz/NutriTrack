@@ -1,4 +1,4 @@
-import { state, createFoodSnapshot, getItemRatio, resolveItemFood } from './state.js';
+import { state, createFoodSnapshot, foodDocRef, getItemRatio, resolveItemFood } from './state.js';
 import * as Utils from './utils.js';
 import { t, tUnit } from './i18n.js';
 import * as UI from './ui.js';
@@ -206,16 +206,12 @@ export async function deleteRecipe(recipeId, refreshCallback) {
 
     if (await Utils.confirmAction('¿Borrar esta receta?')) {
         try {
-            const recipeDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', recipeId);
-            await FB.deleteDoc(recipeDocRef);
+            await FB.deleteDoc(foodDocRef(recipe));
             // onSnapshot in state.js will handle refreshing UI
             if (refreshCallback) refreshCallback();
         } catch (e) {
             console.error("Delete recipe failed", e);
-            try {
-                const legacyRef = FB.doc(FB.db, 'foodList', recipeId);
-                await FB.deleteDoc(legacyRef);
-            } catch(e2) {}
+            Utils.showToast("❌ No se pudo borrar");
         }
     }
 }
@@ -223,8 +219,8 @@ export async function deleteRecipe(recipeId, refreshCallback) {
 export async function updateRecipe(recipeId, recipeData, refreshCallback) {
     if (!state.user) return;
     try {
-        const docRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', recipeId);
-        await FB.updateDoc(docRef, recipeData);
+        const recipe = state.foodList.find(f => f.id === recipeId) || { id: recipeId, ownerId: state.user.uid };
+        await FB.updateDoc(foodDocRef(recipe), recipeData);
         Utils.showToast("✅ " + ("Receta guardada"));
         if (refreshCallback) refreshCallback();
     } catch (e) {

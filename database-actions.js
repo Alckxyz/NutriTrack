@@ -1,4 +1,4 @@
-import { state } from './state.js';
+import { state, foodDocRef } from './state.js';
 import * as FB from './firebase-config.js';
 import { t } from './i18n.js';
 import * as Utils from './utils.js';
@@ -21,8 +21,7 @@ export async function deleteFromDatabase(foodId, refreshLibrary, refreshCallback
         { okText: t('delete_btn'), isDanger: true }
     )) {
         try {
-            const foodDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', foodId);
-            await FB.deleteDoc(foodDocRef);
+            await FB.deleteDoc(foodDocRef(food));
 
             const convDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foodConversions', foodId);
             await FB.deleteDoc(convDocRef).catch(() => {});
@@ -31,10 +30,7 @@ export async function deleteFromDatabase(foodId, refreshLibrary, refreshCallback
             if (refreshCallback) refreshCallback();
         } catch (e) {
             console.error("Delete failed", e);
-            try {
-                const globalDocRef = FB.doc(FB.db, 'foodList', foodId);
-                await FB.deleteDoc(globalDocRef);
-            } catch(e2) {}
+            Utils.showToast("❌ No se pudo borrar");
         }
     }
 }
@@ -87,13 +83,7 @@ export async function handleNewFoodSubmit(event, refreshLibrary, refreshCallback
             if (isOwner) {
                 // Los alimentos son públicos: ya no llevan el nombre de quien los creó
                 foodData.ownerName = FB.deleteField();
-                if (food.source === 'user') {
-                    const foodDocRef = FB.doc(FB.db, 'users', state.user.uid, 'foods', editId);
-                    await FB.updateDoc(foodDocRef, foodData);
-                } else {
-                    const legacyRef = FB.doc(FB.db, 'foodList', editId);
-                    await FB.updateDoc(legacyRef, foodData);
-                }
+                await FB.updateDoc(foodDocRef(food), foodData);
             }
         } else {
             const foodCollection = FB.collection(FB.db, 'users', state.user.uid, 'foods');

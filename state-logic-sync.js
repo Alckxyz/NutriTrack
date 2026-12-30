@@ -42,6 +42,13 @@ export const updateMergedFoodList = () => {
     if (_refreshUICallback) _refreshUICallback();
 };
 
+/** Documento de un alimento o receta: los antiguos siguen en la lista global. */
+export function foodDocRef(food) {
+    return food.source === 'global'
+        ? FB.doc(FB.db, 'foodList', food.id)
+        : FB.doc(FB.db, 'users', food.ownerId, 'foods', food.id);
+}
+
 export async function fetchFoodConversions(foodId, refreshUI) {
     try {
         const convCol = FB.collection(FB.db, 'foodList', foodId, 'conversions');

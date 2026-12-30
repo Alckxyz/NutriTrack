@@ -3,6 +3,7 @@ import { dom } from './dom-elements.js';
 import { t } from './i18n.js';
 import * as FB from './firebase-config.js';
 import * as Utils from './utils.js';
+import { coachAdjustment, coachWaitUntil, weeklyWeightChange } from './weight-trend.js';
 import { Chart, registerables } from 'chart.js';
 
 Chart.register(...registerables);
@@ -158,23 +159,26 @@ function renderWeightAnalysis() {
     
     let trendMsg = '';
     if (recentEntries.length >= 2) {
-        const latest = recentEntries[0].weightKg;
-        const oldest = recentEntries[recentEntries.length - 1].weightKg;
-        const weeklyChange = (latest - oldest) / (recentEntries.length); // simple avg change per entry roughly
-        
+        const weeklyChange = weeklyWeightChange(recentEntries);
         const goal = state.goals.calculatorInputs?.goal || 'maintain';
         
-        if (goal === 'lose') {
+        if (weeklyChange === null) {
+            trendMsg = t('trend_no_data');
+        } else if (goal === 'lose') {
             // El caso "rápido" debe ir primero (antes nunca se alcanzaba)
             if (weeklyChange < -1.5) trendMsg = t('trend_losing_fast');
             else if (weeklyChange < -0.2) trendMsg = t('trend_losing_slow');
             else trendMsg = t('trend_losing_stalled');
         } else if (goal === 'gain') {
-            if (weeklyChange > 0.1 && weeklyChange < 0.5) trendMsg = t('trend_gaining_slow');
+            if (weeklyChange > 0.1 && weeklyChange <= 0.5) trendMsg = t('trend_gaining_slow');
             else if (weeklyChange > 0.5) trendMsg = t('trend_gaining_fast');
             else trendMsg = t('trend_gaining_stalled');
         } else {
-            trendMsg = t('trend_maintain_stable');
+            // Mismo margen que el coach: un 0,3 % del peso por semana
+            const margin = current * 0.003;
+            if (weeklyChange > margin) trendMsg = t('trend_maintain_up');
+            else if (weeklyChange < -margin) trendMsg = t('trend_maintain_down');
+            else trendMsg = t('trend_maintain_stable');
         }
     }
 
@@ -277,18 +281,30 @@ function renderAutoCoach() {
         <div style="font-weight:bold; margin-bottom:4px;">${statusMsg}</div>
     `;
 
-    if (recommendationKcal !== 0) {
+    // Tras un ajuste, el peso tarda en responder: no se propone otro hasta pasada una semana
+    const waitUntil = recommendationKcal !== 0 ? coachWaitUntil(state.goals) : null;
+    const adjustment = recommendationKcal !== 0 && !waitUntil ? coachAdjustment(state.goals, recommendationKcal) : null;
+    if (waitUntil) {
+        const last = Number(state.goals.lastCoachDelta) || 0;
+        coachContent.insertAdjacentHTML('beforeend', `<div style="color:var(--text-light);">${t('coach_wait_msg')
+            .replace('{delta}', (last > 0 ? '+' : '') + last)
+            .replace('{date}', new Date(waitUntil).toLocaleDateString())}</div>`);
+    }
+
+    if (adjustment) {
         applyBtn.classList.remove('hidden');
-        applyBtn.textContent = t('coach_apply_btn').replace('{delta}', (recommendationKcal > 0 ? '+' : '') + recommendationKcal);
+        applyBtn.textContent = t('coach_apply_btn').replace('{delta}', (adjustment.change > 0 ? '+' : '') + adjustment.change);
         applyBtn.onclick = async () => {
-            state.goals.calories = (state.goals.calories || 2000) + recommendationKcal;
-            // Also store coach info for analytics if needed
-            state.goals.lastCoachDelta = recommendationKcal;
-            state.goals.lastCoachDate = Date.now();
-            
+            state.goals = {
+                ...state.goals,
+                calories: adjustment.calories,
+                carbs: adjustment.carbs,
+                lastCoachDelta: adjustment.change,
+                lastCoachDate: Date.now()
+            };
+            renderAutoCoach(); // el botón se quita ya, sin esperar a que se guarde
             await saveState();
             Utils.showToast("✅ " + t('profile_updated'));
-            renderAutoCoach();
         };
     } else {
         applyBtn.classList.add('hidden');

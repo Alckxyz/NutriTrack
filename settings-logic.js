@@ -36,6 +36,8 @@ export function initSettingsUI(refreshUI) {
         refreshUI();
     };
 
+    followToday(refreshUI);
+
     dom.prevDayBtn.onclick = () => shiftDate(-1, refreshUI);
     dom.nextDayBtn.onclick = () => shiftDate(1, refreshUI);
 
@@ -173,6 +175,32 @@ async function importPlan(data, refreshUI) {
     state.mode = 'standard';
     await saveState(refreshUI);
     return "✅ Plan importado";
+}
+
+/**
+ * Si la app sigue abierta de un día para otro, el planificador pasa al día nuevo.
+ * Si estabas mirando otra fecha, se queda en ella.
+ */
+function followToday(refreshUI) {
+    let today = Utils.toLocalDateString();
+    const check = () => {
+        const now = Utils.toLocalDateString();
+        if (document.hidden || now === today) return;
+        // Con una ventana abierta o algo a medio escribir se espera: cambiaría de día a mitad
+        const focused = document.activeElement;
+        const typing = focused && focused !== dom.planDatePicker
+            && (/^(INPUT|TEXTAREA)$/.test(focused.tagName) || focused.isContentEditable);
+        const busy = typing || [...document.querySelectorAll('.modal')].some(m => m.style.display === 'block');
+        if (busy) return;
+        const wasToday = state.currentDate === today;
+        today = now;
+        if (!wasToday) return;
+        state.currentDate = now;
+        dom.planDatePicker.value = now;
+        refreshUI();
+    };
+    document.addEventListener('visibilitychange', check);
+    setInterval(check, 30000);
 }
 
 export function shiftDate(days, refreshUI) {

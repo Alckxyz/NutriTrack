@@ -3,6 +3,7 @@ import * as FB from './firebase-config.js';
 import { t } from './i18n.js';
 import * as Utils from './utils.js';
 import { saveWorkout } from './workout-db.js';
+import { resetRoutineSeries } from './exercise-logic-routine.js';
 import { openFinishWorkoutModal, setupSetEditorUI } from './workout-ui-session.js';
 import { buildWorkoutSummary, celebrateWorkout } from './workout-celebration.js';
 import { dropLastSessionExtras, markExtrasDone, sessionExerciseFrom } from './extra-exercises.js';
@@ -99,9 +100,25 @@ export async function finishWorkout(refreshUI) {
     }
 }
 
-export function startWorkout(routineId, refreshUI) {
+export async function startWorkout(routineId, refreshUI) {
+    // Solo hay un entreno en curso: si otro tiene series anotadas, empezar este las perdería
+    const current = state.activeWorkout;
+    const setsDone = (current?.exercises || []).reduce((sum, ex) => sum + (ex?.sets?.length || 0), 0);
+    if (setsDone > 0) {
+        const ok = await Utils.confirmAction(
+            `Tienes un entreno en curso en "${current.routineName}" con ${setsDone === 1 ? '1 serie anotada' : `${setsDone} series anotadas`}. Si empiezas otro, se perderá. Para guardarlo, cancela y termínalo primero.`,
+            '¿Descartar el entreno en curso?',
+            { okText: 'Descartar y empezar', isDanger: true });
+        // Mientras se preguntaba, pudo terminarse o cambiar
+        if (!ok || state.activeWorkout !== current) return;
+    }
+
     const routine = state.routines.find(r => r.id === routineId);
     if (!routine) return;
+    if (current) {
+        stopAnyTimer();
+        if (setsDone > 0) resetRoutineSeries(current.routineId, null, true);
+    }
     // Los ejercicios agregados que se hicieron la última vez en esta rutina se quitan al iniciar
     const routineExercises = dropLastSessionExtras(routine);
 
@@ -210,7 +227,8 @@ async function saveCurrentSet(refreshUI) {
     const partialReps = parseInt(document.getElementById('set-log-partial-reps')?.value) || 0;
     const notesIn = document.getElementById('set-log-notes');
 
-    const currentExSession = state.activeWorkout.exercises[exIndex];
+    const session = state.activeWorkout;
+    const currentExSession = session.exercises[exIndex];
 
     // Capture notes if it's the last set or if user typed something
     if (notesIn && !document.getElementById('set-log-notes-container').classList.contains('hidden')) {
@@ -234,6 +252,11 @@ async function saveCurrentSet(refreshUI) {
     if (existingIdx !== -1) currentExSession.sets[existingIdx] = setRecord;
     else currentExSession.sets.push(setRecord);
     persistActiveWorkout();
+
+    // La serie ya está anotada: la ventana se cierra sin esperar al servidor, que sin
+    // internet no responde. Así tampoco se guarda dos veces al tocar de nuevo.
+    document.getElementById('set-log-popup').style.display = 'none';
+    _pendingSetInfo = null;
 
     // --- Real-time Base Weight & Reps Update ---
     // If the weight or reps used in the majority of completed sets differ from original base,
@@ -290,42 +313,40 @@ async function saveCurrentSet(refreshUI) {
     let done = [...(exercise.doneSeries || [])];
     if (!done.includes(setIndex)) done.push(setIndex);
     
-    // Se espera a que se guarde: si no, al terminar el entreno esta escritura
-    // podía llegar después del desmarcado y dejar las series en verde
-    await import('./exercise-logic.js').then(m => m.updateExercise(routineId, exerciseId, { doneSeries: done }))
+    const seriesMarked = import('./exercise-logic.js').then(m => m.updateExercise(routineId, exerciseId, { doneSeries: done }))
         .catch(err => console.warn("Could not mark series:", err));
 
     const isLastSetOfEx = setIndex === currentExSession.targetSets - 1;
     const isLastEx = exIndex === state.activeWorkout.exercises.length - 1;
 
-    // 3. Ocultar el popup
-    document.getElementById('set-log-popup').style.display = 'none';
-
     // Corrección de una serie ya hecha: solo se guardan los datos nuevos
     // (sin descanso, sin avanzar y sin terminar el entreno)
     if (editOnly) {
-        _pendingSetInfo = null;
         Utils.showToast('✏️ Serie corregida');
         if (refreshUI) refreshUI();
         return;
     }
 
-    // 4. Descanso (no hace falta tras la última serie del entrenamiento).
+    // 3. Descanso (no hace falta tras la última serie del entrenamiento).
     // Si ya empezó al acabar el tiempo del ejercicio, no se reinicia.
     if (!restStarted && !(isLastEx && isLastSetOfEx)) {
         const timerSeconds = isLastSetOfEx ? currentExSession.restBetweenExercises : currentExSession.restBetweenSets;
         import('./exercise-timer.js').then(m => m.startTimer(timerSeconds, isLastSetOfEx ? 'exercises' : 'sets'));
     }
 
-    // 5. Avanzar
+    // 4. Avanzar
     // Solo se termina solo si TODAS las series de TODOS los ejercicios están hechas
     const allSetsDone = state.activeWorkout.exercises.every(ex =>
         ex.sets.length >= (parseInt(ex.targetSets) || 0)
     );
     if (isLastEx && isLastSetOfEx && allSetsDone) {
         // ¡Última serie! Se guarda directamente en el historial
-        _pendingSetInfo = null;
-        await finishWorkout(refreshUI);
+        // Se espera a que se marque la serie: si no, esa escritura podía llegar después
+        // del desmarcado y dejar las series en verde
+        if (refreshUI) refreshUI();
+        await seriesMarked;
+        // Mientras tanto se pudo terminar a mano o empezar otro
+        if (state.activeWorkout === session) await finishWorkout(refreshUI);
         return;
     }
     if (isLastEx && isLastSetOfEx) {
@@ -338,7 +359,6 @@ async function saveCurrentSet(refreshUI) {
     }
     persistActiveWorkout();
 
-    _pendingSetInfo = null;
     if (refreshUI) refreshUI();
 }
 
